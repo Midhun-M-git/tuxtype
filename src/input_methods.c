@@ -441,6 +441,28 @@ static void wcs_pull(wchar_t* s, size_t count)
   s[peg] = L'\0';
 }
 
+static void im_wappend(wchar_t* dst, size_t cap, const wchar_t* src)
+{
+  size_t dlen, slen;
+  if(!dst || !src || cap == 0) return;
+  dlen = wcslen(dst);
+  if(dlen + 1 >= cap) return;
+  slen = wcslen(src);
+  if(slen > cap - 1 - dlen) slen = cap - 1 - dlen;
+  wmemcpy(dst + dlen, src, slen);
+  dst[dlen + slen] = L'\0';
+}
+
+static void im_wappend_n(wchar_t* dst, size_t cap, const wchar_t* src, size_t n)
+{
+  size_t dlen;
+  if(!dst || !src || cap == 0 || n == 0) return;
+  dlen = wcslen(dst);
+  if(dlen + 1 >= cap) return;
+  if(n > cap - 1 - dlen) n = cap - 1 - dlen;
+  wcsncat(dst, src, n);
+}
+
 
 /* ***************************************************************************
 * STATE_MACHINE FUNCTIONS
@@ -511,6 +533,7 @@ static int sm_dblspace(STATE_MACHINE* sm)
     return 1;
   }
 
+  memset(next + sm->next_maxsize, 0, sizeof(SM_WITH_KEY) * sm->next_maxsize);
   sm->next = next;
   sm->next_maxsize = newsize;
   return 0;
@@ -617,6 +640,8 @@ static int sm_add(STATE_MACHINE* sm, char* seq, const wchar_t* unicode, char fla
     }
     sm_init(next->state);
 
+    sm_found = next->state;
+
     /* Increase store for next time, if necessary */
     if(++(sm->next_size) >= sm->next_maxsize) {
       if(sm_dblspace(sm)) {
@@ -624,8 +649,6 @@ static int sm_add(STATE_MACHINE* sm, char* seq, const wchar_t* unicode, char fla
         return 1;
       }
     }
-
-    sm_found = next->state;
   }
 
   /* Recurse */
@@ -724,6 +747,7 @@ static int charmap_load(CHARMAP* cm, const char* path)
     if(scanned < 0) break;
     if(scanned == 0) {
       fprintf(stderr, "%s: Character map syntax error\n", path);
+      fclose(is);
       return 1;
     }
 
@@ -746,6 +770,7 @@ static int charmap_load(CHARMAP* cm, const char* path)
         }
         else {
           fprintf(stderr, "%s: Syntax error at '%s'\n", path, buf);
+          fclose(is);
           return 1;
         }
 
@@ -763,6 +788,7 @@ static int charmap_load(CHARMAP* cm, const char* path)
     switch(scanned) {
       case 0: case 1:
         fprintf(stderr, "%s: Character map syntax error\n", path);
+        fclose(is);
         return 1;
 
       default:
@@ -771,7 +797,7 @@ static int charmap_load(CHARMAP* cm, const char* path)
 
 #ifndef __BEOS__
 #if defined __GLIBC__ && __GLIBC__ == 2 && __GLIBC_MINOR__ >=2 || __GLIBC__ > 2 || __APPLE__
-          fwprintf(stderr, L"Unable to add sequence '%ls', unicode ", buf);
+          fwprintf(stderr, L"Unable to add sequence '%s', unicode ", buf);
           for(i = 0; i < wcslen(unicode); i++) fwprintf(stderr, L"%04X ", (int)unicode[i]);
           fwprintf(stderr, L"in section %d\n", section);
 #endif
@@ -985,7 +1011,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
 
     /* Left-Alt & Right-Alt mapped to mode-switch */
     case SDLK_RALT:    case SDLK_LALT:
-      cm.section = (++cm.section % SEC_TOTAL);   /* Change section */
+      cm.section = (cm.section + 1) % SEC_TOTAL;   /* Change section */
       im_softreset(im);                          /* Soft reset */
 
       /* Set tip text */
@@ -1018,7 +1044,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
         wchar_t u = ks.unicode;
 
         im->s[0] = L'\0';                     /* Zero-out output string */
-        wcsncat(im->buf, &u, 1);              /* Copy new character */
+        im_wappend_n(im->buf, ARRAYLEN(im->buf), &u, 1); /* Copy new character */
 
         /* Translate the characters */
         im->redraw = 0;
@@ -1034,7 +1060,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
             wprintf(L"    1\n");
             #endif
 
-            wcscat(im->s, us);
+            im_wappend(im->s, ARRAYLEN(im->s), us);
 
             /* Final match */
             if(cm.match_is_final) {
@@ -1055,7 +1081,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2a\n");
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1064,7 +1090,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2b (%2d)\n", cm.match_count);
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1073,7 +1099,7 @@ static int im_event_zh_tw(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2c (%2d)\n", cm.match_count);
               #endif
-              wcscat(im->s, im->buf);
+              im_wappend(im->s, ARRAYLEN(im->s), im->buf);
               cm.match_is_final = 0;
               im->redraw += wcslen(im->buf);
               break;
@@ -1171,7 +1197,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
 
     /* Right-Alt mapped to mode-switch */
     case SDLK_RALT:
-      cm.section = (++cm.section % SEC_TOTAL);   /* Change section */
+      cm.section = (cm.section + 1) % SEC_TOTAL;   /* Change section */
       im_softreset(im);                          /* Soft reset */
 
       /* Set tip text */
@@ -1204,7 +1230,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
         wchar_t u = ks.unicode;
 
         im->s[0] = L'\0';                     /* Zero-out output string */
-        wcsncat(im->buf, &u, 1);              /* Copy new character */
+        im_wappend_n(im->buf, ARRAYLEN(im->buf), &u, 1); /* Copy new character */
 
         /* Translate the characters */
         im->redraw = 0;
@@ -1220,7 +1246,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
             wprintf(L"    1\n");
             #endif
 
-            wcscat(im->s, us);
+            im_wappend(im->s, ARRAYLEN(im->s), us);
 
             /* Final match */
             if(cm.match_is_final) {
@@ -1241,7 +1267,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2a\n");
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1250,7 +1276,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2b (%2d)\n", cm.match_count);
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1259,7 +1285,7 @@ static int im_event_th(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2c (%2d)\n", cm.match_count);
               #endif
-              wcscat(im->s, im->buf);
+              im_wappend(im->s, ARRAYLEN(im->s), im->buf);
               cm.match_is_final = 0;
               im->redraw += wcslen(im->buf);
               break;
@@ -1357,7 +1383,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
 
     /* Right-Alt mapped to mode-switch */
     case SDLK_RALT:
-      cm.section = (++cm.section % SEC_TOTAL);   /* Change section */
+      cm.section = (cm.section + 1) % SEC_TOTAL;   /* Change section */
       im_softreset(im);                          /* Soft reset */
 
       /* Set tip text */
@@ -1391,7 +1417,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
         wchar_t u = ks.unicode;
 
         im->s[0] = L'\0';                     /* Zero-out output string */
-        wcsncat(im->buf, &u, 1);              /* Copy new character */
+        im_wappend_n(im->buf, ARRAYLEN(im->buf), &u, 1); /* Copy new character */
 
         /* Translate the characters */
         im->redraw = 0;
@@ -1407,7 +1433,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
             wprintf(L"    1\n");
             #endif
 
-            wcscat(im->s, us);
+            im_wappend(im->s, ARRAYLEN(im->s), us);
 
             /* Final match */
             if(cm.match_is_final) {
@@ -1428,7 +1454,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2a\n");
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1437,7 +1463,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2b (%2d)\n", cm.match_count);
               #endif
-              wcsncat(im->s, im->buf, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), im->buf, 1);
               wcs_lshift(im->buf, 1);
               cm.match_is_final = 0;
             }
@@ -1446,7 +1472,7 @@ static int im_event_ja(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2c (%2d)\n", cm.match_count);
               #endif
-              wcscat(im->s, im->buf);
+              im_wappend(im->s, ARRAYLEN(im->s), im->buf);
               cm.match_is_final = 0;
               im->redraw += wcslen(im->buf);
               break;
@@ -1567,7 +1593,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
 
     /* Right-Alt mapped to mode-switch */
     case SDLK_LALT: case SDLK_RALT:
-      cm.section = (++cm.section % SEC_TOTAL);   /* Change section */
+      cm.section = (cm.section + 1) % SEC_TOTAL;   /* Change section */
       im_softreset(im);                          /* Soft reset */
 
       /* Set tip text */
@@ -1599,9 +1625,10 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
       else {
         wchar_t u = ks.unicode;
         wchar_t* bp = im->buf;
+        size_t bp_cap = ARRAYLEN(im->buf);
 
         im->s[0] = L'\0';                     /* Zero-out output string */
-        wcsncat(bp, &u, 1);                   /* Copy new character */
+        im_wappend_n(bp, bp_cap, &u, 1);      /* Copy new character */
 
         /* Translate the characters */
         im->redraw = 0;
@@ -1625,7 +1652,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
                   wprintf(L"    1a\n");
                   #endif
 
-                  wcscat(im->s, us);          /* Output */
+                  im_wappend(im->s, ARRAYLEN(im->s), us); /* Output */
                   im->redraw += wcslen(us);  /* May need to re-eval next time */
                   bp += cm.match_count;       /* Keep buffer data for re-eval*/
                   cm.match_count = 0;
@@ -1637,7 +1664,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
                   wprintf(L"    1b\n");
                   #endif
 
-                  wcscat(im->s, us);     /* Output */
+                  im_wappend(im->s, ARRAYLEN(im->s), us); /* Output */
                   wcs_lshift(bp, cm.match_count);
                   cm.match_count = 0;
                   cm.match_is_final = 0;
@@ -1649,7 +1676,13 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
                   #endif
 
                   us = cm.match_state_prev->output;
-                  wcscat(im->s, us);      /* Output */
+                  if (us)
+                    im_wappend(im->s, ARRAYLEN(im->s), us); /* Output */
+                  if (cm.match_count <= 1)
+                  {
+                    wcs_lshift(bp, 1);
+                    break;
+                  }
                   cm.match_count--;       /* Matched all but one */
                   cm.match_is_final = 0;
                   wcs_lshift(bp, cm.match_count);
@@ -1661,7 +1694,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
                 wprintf(L"    1d\n");
                 #endif
 
-                wcscat(im->s, us);
+                im_wappend(im->s, ARRAYLEN(im->s), us);
                 wcs_lshift(bp, cm.match_count);
                 cm.match_count = 0;
                 cm.match_is_final = 0;
@@ -1673,7 +1706,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
               wprintf(L"    1e\n");
               #endif
 
-              wcscat(im->s, us);
+              im_wappend(im->s, ARRAYLEN(im->s), us);
               im->redraw += wcslen(us);
               break;
             }
@@ -1685,7 +1718,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2a\n");
               #endif
-              wcsncat(im->s, bp, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), bp, 1);
               wcs_lshift(bp, 1);
               cm.match_is_final = 0;
             }
@@ -1694,7 +1727,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2b (%2d)\n", cm.match_count);
               #endif
-              wcsncat(im->s, bp, 1);
+              im_wappend_n(im->s, ARRAYLEN(im->s), bp, 1);
               wcs_lshift(bp, 1);
               cm.match_is_final = 0;
             }
@@ -1703,7 +1736,7 @@ static int im_event_ko(IM_DATA* im, SDL_keysym ks)
               #ifdef IM_DEBUG
               wprintf(L"    2c (%2d)\n", cm.match_count);
               #endif
-              wcscat(im->s, bp);
+              im_wappend(im->s, ARRAYLEN(im->s), bp);
               cm.match_is_final = 0;
               im->redraw += wcslen(bp);
               break;

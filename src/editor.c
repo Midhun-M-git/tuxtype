@@ -113,7 +113,7 @@ void ChooseListToEdit(void)
 
   //Temporary holders and ptrs used while scanning list directory:
   char wordsDir[FNLEN];
-  char fn[FNLEN];                             
+  char fn[FNLEN * 2 + 2];
   FILE* fp = NULL;
   DIR* lists_dir = NULL;
   struct dirent* list_dirent = NULL;
@@ -157,25 +157,33 @@ void ChooseListToEdit(void)
     if (strcmp(&list_dirent->d_name[strlen(list_dirent->d_name) -4 ],".txt"))
       continue;
 
-    snprintf(fn, FNLEN, "%s/%s" , wordsDir, list_dirent->d_name); 
+    snprintf(fn, sizeof(fn), "%s/%s" , wordsDir, list_dirent->d_name);
 
     /* CheckFile() returns 2 if dir, 1 if file, 0 if neither: */
-    if (CheckFile(fn) == 1)
+    if (CheckFile(fn) == 1 && num_lists < MAX_WORD_LISTS)
     {
       /* We know it opens safely because CheckFile() returned 1 */
       fp = fopen(fn,"r");
       if (!fp)
         continue;
       /* HACK: we should get the names from file :) */
-      if (EOF == fscanf(fp, "%[^\n]\n", list_titles[num_lists]))
+      if (!fgets(list_titles[num_lists], sizeof(list_titles[num_lists]), fp))
+      {
+        fclose(fp);
+        continue;
+      }
+      TuxInput_StripTrailingCRLF(list_titles[num_lists]);
+      if (list_titles[num_lists][0] == '\0')
       {
         fclose(fp);
         continue;
       }
       /* Make sure list title is capitalized: */
-      list_titles[num_lists][0] = toupper(list_titles[num_lists][0]);
+      list_titles[num_lists][0] = (char)toupper((unsigned char)list_titles[num_lists][0]);
       fclose(fp);
-      strncpy(file_names[num_lists++], list_dirent->d_name, FNLEN-1);
+      strncpy(file_names[num_lists], list_dirent->d_name, FNLEN - 1);
+      file_names[num_lists][FNLEN - 1] = '\0';
+      num_lists++;
     }
   }
   closedir(lists_dir);
@@ -238,16 +246,22 @@ void ChooseListToEdit(void)
 
   button_rect[New].x = screen->w - new_button->w - 20; 
   button_rect[New].y = screen->h/3;
+  button_rect[New].w = new_button->w;
+  button_rect[New].h = new_button->h;
   button_text_rect[New].x = screen->w - new_button->w - 20 + (new_button->w/2 - NEW->w/2); 
   button_text_rect[New].y = screen->h/3 + (NEW->h/2);
 
   button_rect[Remove].x = button_rect[New].x;
   button_rect[Remove].y = button_rect[New].y + remove_button->h + 10;
+  button_rect[Remove].w = remove_button->w;
+  button_rect[Remove].h = remove_button->h;
   button_text_rect[Remove].x = screen->w - remove_button->w - 20 + (remove_button->w/2 - REMOVE->w/2); 
   button_text_rect[Remove].y =  button_text_rect[New].y + remove_button->h + 10;
 
   button_rect[Done].x = button_rect[Remove].x;
   button_rect[Done].y = button_rect[Remove].y + done_button->h + 10;
+  button_rect[Done].w = done_button->w;
+  button_rect[Done].h = done_button->h;
   button_text_rect[Done].x = screen->w - done_button->w - 20 + (done_button->w/2 - DONE->w/2); 
   button_text_rect[Done].y = button_text_rect[Remove].y + done_button->h + 10;
 
@@ -427,7 +441,7 @@ void ChooseListToEdit(void)
     {
       num_lists = 0;
       //Try to open directory for modifiable word lists:
-      sprintf(fn , "%s" , wordsDir);
+      snprintf(fn, sizeof(fn), "%s" , wordsDir);
       lists_dir = opendir(fn);
 
       if (!lists_dir)
@@ -450,25 +464,33 @@ void ChooseListToEdit(void)
         if (strcmp("CVS", list_dirent->d_name) == 0)
           continue;
 
-        snprintf(fn, FNLEN, "%s/%s" , wordsDir, list_dirent->d_name); 
+        snprintf(fn, sizeof(fn), "%s/%s" , wordsDir, list_dirent->d_name);
 
         /* CheckFile() returns 2 if dir, 1 if file, 0 if neither: */
-        if (CheckFile(fn) == 1)
+        if (CheckFile(fn) == 1 && num_lists < MAX_WORD_LISTS)
         {
           /* We know it opens safely because CheckFile() returned 1 */
           fp = fopen(fn,"r");
           if (!fp)
             continue;
           /* HACK: we should get the names from file :) */
-          if (EOF == fscanf(fp, "%[^\n]\n", list_titles[num_lists]))
+          if (!fgets(list_titles[num_lists], sizeof(list_titles[num_lists]), fp))
+          {
+            fclose(fp);
+            continue;
+          }
+          TuxInput_StripTrailingCRLF(list_titles[num_lists]);
+          if (list_titles[num_lists][0] == '\0')
           {
             fclose(fp);
             continue;
           }
           /* Make sure list title is capitalized: */
-          list_titles[num_lists][0] = toupper(list_titles[num_lists][0]);
+          list_titles[num_lists][0] = (char)toupper((unsigned char)list_titles[num_lists][0]);
           fclose(fp);
-          strncpy(file_names[num_lists++], list_dirent->d_name, FNLEN-1);
+          strncpy(file_names[num_lists], list_dirent->d_name, FNLEN - 1);
+          file_names[num_lists][FNLEN - 1] = '\0';
+          num_lists++;
         }
       }
       closedir(lists_dir);
@@ -637,7 +659,7 @@ void EditWordList(char* words_file)
   int start, number_of_words = 0;
   int i, len, j = 0; 
   int listening_for_new_word = 0;
-  char fn[FNLEN];
+  char fn[FNLEN * 2 + 2];
   char wordsDir[FNLEN];
   char words_in_list[MAX_NUM_WORDS][MAX_WORD_SIZE + 1];
   memset(words_in_list, 0, sizeof(words_in_list));
@@ -651,7 +673,7 @@ void EditWordList(char* words_file)
   //We should be able to use GenerateWordList() in place of this next block:
   //NOTE: Works originally, but upon returning to editorlist, the word selected
   // is not there, since all words in the wordlist are deleted
-  sprintf(fn , "%s/%s", wordsDir,  words_file);
+  snprintf(fn, sizeof(fn), "%s/%s", wordsDir, words_file);
   fp = fopen(fn,"r");
   number_of_words = 0;  
 
@@ -660,7 +682,8 @@ void EditWordList(char* words_file)
   if(fp)
   {
     char* p = NULL;
-    while (fgets(words_in_list[number_of_words], MAX_WORD_SIZE, fp))
+    while (number_of_words < MAX_NUM_WORDS &&
+           fgets(words_in_list[number_of_words], MAX_WORD_SIZE, fp))
     {
       /* Get rid of \n or \r at end: */
       p = strchr(words_in_list[number_of_words], '\n');
@@ -675,9 +698,9 @@ void EditWordList(char* words_file)
       DEBUGCODE{ fprintf(stderr, "Read word \"%s\" from file, number_of_words = %d\n",
                  words_in_list[number_of_words - 1], number_of_words); }
     }
+    fclose(fp);
+    fp = NULL;
   }
-  fclose(fp);
-  fp = NULL;
 
   /* Prepare needed SDL_Surfaces: */
 
@@ -700,13 +723,29 @@ void EditWordList(char* words_file)
 
   /* FIXME these need to be scaled to screen size */
   /* Set up SDL_Rect locations for later blitting: */
-  leftRect.w = left->w;
-  leftRect.h = left->h;
+  if (left)
+  {
+    leftRect.w = left->w;
+    leftRect.h = left->h;
+  }
+  else
+  {
+    leftRect.w = 0;
+    leftRect.h = 0;
+  }
   leftRect.x = screen->w/10 - (leftRect.w/2);
   leftRect.y = 415;
 
-  rightRect.w = right->w;
-  rightRect.h = right->h;
+  if (right)
+  {
+    rightRect.w = right->w;
+    rightRect.h = right->h;
+  }
+  else
+  {
+    rightRect.w = 0;
+    rightRect.h = 0;
+  }
   rightRect.x = screen->w/10 + 100 - (rightRect.w/2);
   rightRect.y = 415;
 
@@ -722,25 +761,34 @@ void EditWordList(char* words_file)
   }
 
   j = 10;
-  titleRect.x = screen->w/2 - (title->w/2);
-  titleRect.y = j;
-  titleRect.w = title->w;
-  titleRect.h = title->w;
+  if (title)
+  {
+    titleRect.x = screen->w/2 - (title->w/2);
+    titleRect.y = j;
+    titleRect.w = title->w;
+    titleRect.h = title->h;
+  }
 
   j += 30;
-  wordlist_name_rect.w = wordlist_name->w;
-  wordlist_name_rect.h = wordlist_name->h;
-  wordlist_name_rect.y = j;
-  wordlist_name_rect.x = screen->w/2 - wordlist_name->w/2;
+  if (wordlist_name)
+  {
+    wordlist_name_rect.w = wordlist_name->w;
+    wordlist_name_rect.h = wordlist_name->h;
+    wordlist_name_rect.y = j;
+    wordlist_name_rect.x = screen->w/2 - wordlist_name->w/2;
+  }
 
   j = 50;
   for ( i = 0; i < 4; i++)
   {
     j += 20;
     directions_Rect[i].y = j;
-    directions_Rect[i].x = screen->w/2 - directions[i]->w/2;
-    directions_Rect[i].w = directions[i]->w;
-    directions_Rect[i].h = directions[i]->h;
+    if (directions[i])
+    {
+      directions_Rect[i].x = screen->w/2 - directions[i]->w/2;
+      directions_Rect[i].w = directions[i]->w;
+      directions_Rect[i].h = directions[i]->h;
+    }
   }
 
 
@@ -776,7 +824,7 @@ void EditWordList(char* words_file)
 
           for (i = 0; (i < 8) && (loc - (loc % 8) + i < number_of_words); i++)
           {
-            if (inRect(word_rects[i], event.motion.x, event.motion.y))
+            if (inRect(word_rects[i], event.button.x, event.button.y))
             {
               loc = loc - (loc % 8);
                break;
@@ -896,8 +944,8 @@ void EditWordList(char* words_file)
                 }
 
 
-                if (loc == number_of_words)
-                  loc --;
+                if (loc >= number_of_words - 1 && loc > 0)
+                  loc--;
 
                 DEBUGCODE
                 { fprintf(stderr, "There are current: %i words\n", number_of_words); }
@@ -1042,7 +1090,7 @@ void EditWordList(char* words_file)
   }
 
   /* --- clear graphics before quitting --- */ 
-  for (i = 0; i < MAX_WORD_LISTS; i++)
+  for (i = 0; i < MAX_NUM_WORDS; i++)
   {
     if(white_words[i] != NULL)
     {
@@ -1059,13 +1107,32 @@ void EditWordList(char* words_file)
   for (i = 0; i < 4; i ++)
   {
     if(directions[i])
+    {
       SDL_FreeSurface(directions[i]);
+      directions[i] = NULL;
+    }
   }
 
+  if(title)
+  {
+    SDL_FreeSurface(title);
+    title = NULL;
+  }
+  if(wordlist_name)
+  {
+    SDL_FreeSurface(wordlist_name);
+    wordlist_name = NULL;
+  }
   if(left)
+  {
     SDL_FreeSurface(left);
+    left = NULL;
+  }
   if(right)
+  {
     SDL_FreeSurface(right);
+    right = NULL;
+  }
   /* the pointers are going out of scope so we don't */
   /* have to worry about setting them to NULL              */
 }              
@@ -1077,7 +1144,6 @@ int CreateNewWordList(void)
   int stop = 0;
   int save = 0;
   int len = 0; //len = length, 
-  int i = 0; //i = checks for keydown
   int redraw = 1;
   int selected_btn = -1; /* -1 = none, 0 = OK, 1 = CANCEL */
   SDL_Surface* OK_button = NULL;
@@ -1094,7 +1160,7 @@ int CreateNewWordList(void)
   SDL_Rect Text;
   SDL_Rect Directions_rect;
   FILE* fp = NULL;
-  char fn[FNLEN];
+  char fn[FNLEN * 2 + 2];
   char wordsDir[FNLEN];
   char wordlist[MAX_WORD_SIZE + 1];
   wchar_t temp[MAX_WORD_SIZE + 1];
@@ -1129,16 +1195,20 @@ int CreateNewWordList(void)
   SDL_BlitSurface(Direction2, NULL, screen, &Directions_rect);
 
   OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
-  SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-  OK_rect_text.x = screen->w/4 + (OK_button->w/2) - OK->w/2;
-  OK_rect_text.y =  screen->h/3 * 2 + (OK -> h/2);
-  SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
+  OK_rect.w = OK_button ? OK_button->w : 0;
+  OK_rect.h = OK_button ? OK_button->h : 0;
+  if (OK_button) SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
+  OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
+  OK_rect_text.y =  screen->h/3 * 2 + (OK ? OK->h/2 : 0);
+  if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
 
   CANCEL_rect.x = screen->w/4 * 2; CANCEL_rect.y = screen->h/3 * 2;
-  SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-  CANCEL_rect_text.x = screen->w/4 * 2 + (CANCEL_button->w/2 - CANCEL->w/2);
-  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL->h/2);
-  SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+  CANCEL_rect.w = CANCEL_button ? CANCEL_button->w : 0;
+  CANCEL_rect.h = CANCEL_button ? CANCEL_button->h : 0;
+  if (CANCEL_button) SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
+  CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
+  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
+  if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
 
   Text.y = screen->h / 2;
   Text.w = Text.h =  0; 
@@ -1286,12 +1356,13 @@ int CreateNewWordList(void)
 
       Text.y = screen->h / 2;
       Text.w = Text.h =  0; 
-      if (len > 0)
+      if (len > 0 && NewWordlist)
         Text.x = screen->w /2 - NewWordlist->w/2;
       else
         Text.x = screen->w /2;
 
-      SDL_BlitSurface(NewWordlist, NULL, screen, &Text);
+      if (NewWordlist)
+        SDL_BlitSurface(NewWordlist, NULL, screen, &Text);
 
       T4K_PresentScreen();
       redraw = 0;
@@ -1305,7 +1376,7 @@ int CreateNewWordList(void)
   /* Creating file, if possible */
   if (save == 1)
   {
-    sprintf(fn, "%s/%s.txt", wordsDir, wordlist);
+    snprintf(fn, sizeof(fn), "%s/%s.txt", wordsDir, wordlist);
     DEBUGCODE{ fprintf(stderr, "File to be saved: %s\n", fn); }
 
     fp = fopen(fn, "w");
@@ -1384,25 +1455,29 @@ int ChooseRemoveList(char *name, char *filename)
   SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
 
   OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
-  SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-  OK_rect_text.x = screen->w/4 + (OK_button->w/2) - OK->w/2;
-  OK_rect_text.y =  screen->h/3 * 2 + (OK -> h/2);
-  SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
+  OK_rect.w = OK_button ? OK_button->w : 0;
+  OK_rect.h = OK_button ? OK_button->h : 0;
+  if (OK_button) SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
+  OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
+  OK_rect_text.y =  screen->h/3 * 2 + (OK ? OK->h/2 : 0);
+  if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
 
   CANCEL_rect.x = screen->w/4 * 2;
   CANCEL_rect.y = screen->h/3 * 2;
-  SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-  CANCEL_rect_text.x = screen->w/4 * 2 + (CANCEL_button->w/2 - CANCEL->w/2);
-  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL->h/2);
-  SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+  CANCEL_rect.w = CANCEL_button ? CANCEL_button->w : 0;
+  CANCEL_rect.h = CANCEL_button ? CANCEL_button->h : 0;
+  if (CANCEL_button) SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
+  CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
+  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
+  if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
 
-  Directions_rect.x = screen->w/2 - (Directions->w/2);
+  Directions_rect.x = screen->w/2 - (Directions ? Directions->w/2 : 0);
   Directions_rect.y = screen->h/3;
-  SDL_BlitSurface(Directions, NULL, screen, &Directions_rect);
+  if (Directions) SDL_BlitSurface(Directions, NULL, screen, &Directions_rect);
 
-  wordname_rect.x = screen->w/2 - (wordname->w/2);
+  wordname_rect.x = screen->w/2 - (wordname ? wordname->w/2 : 0);
   wordname_rect.y = screen->h/3 + 30;
-  SDL_BlitSurface(wordname, NULL, screen, &wordname_rect);
+  if (wordname) SDL_BlitSurface(wordname, NULL, screen, &wordname_rect);
 
   T4K_PresentScreen();
 
@@ -1501,13 +1576,13 @@ int ChooseRemoveList(char *name, char *filename)
 
 int RemoveList(char* words_file)
 {
-  char fn[FNLEN];
+  char fn[FNLEN * 2 + 2];
   char wordsDir[FNLEN];
   LOG("Enter RemoveList()\n");
   // get appropriate directory
   get_editor_words_dir(wordsDir, sizeof(wordsDir));
 
-  sprintf(fn , "%s/%s" , wordsDir, words_file);
+  snprintf(fn, sizeof(fn), "%s/%s" , wordsDir, words_file);
 
   DEBUGCODE{ fprintf(stderr, "Remove file %s\n", fn); }
 

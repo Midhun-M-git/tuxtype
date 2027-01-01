@@ -565,6 +565,8 @@ static char* get_quote(const char* in)
     int start, finish;
     char *out;
 
+    if (!in) return NULL;
+
     for (start=0; start<strlen(in) && in[start] != '"'; start++);  // find the first "
 
     if (start >= strlen(in)) return 0; // return null string if no " found
@@ -576,6 +578,7 @@ static char* get_quote(const char* in)
     if (finish >= strlen(in)) return 0; // return null string if no " found
     
     out = malloc(finish - start + 2);
+    if (!out) return NULL;
     
     snprintf(out, finish - start + 1, "%s", &in[start]);
     out[finish-start] = 0;
@@ -615,17 +618,19 @@ static char hex2int(char b, char s)
 static SDL_Color* get_color(const char* in)
 {
     char* col;
-    SDL_Color* out=malloc(sizeof(SDL_Color));
+    SDL_Color* out = calloc(1, sizeof(SDL_Color));
+    if (!out)
+        return NULL;
     col = get_quote(in);
-    
-    if ((strlen(col)==7) && (col[0] == '#')) {
+
+    if (col && (strlen(col) == 7) && (col[0] == '#')) {
         out->r = hex2int( col[1], col[2] );
         out->g = hex2int( col[3], col[4] );
         out->b = hex2int( col[5], col[6] );
     }
-    
+
     free(col);
-    
+
     return out;
 }
 
@@ -661,10 +666,16 @@ static int load_script(const char* fn)
 
   do
   {
-    /* Compiler complains if we don't inspect result of fscanf() */
-    int fscanf_result = fscanf(f, "%[^\n]\n", str);
+    int fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
     if (fscanf_result == EOF)
       break;
+    {
+      size_t sl = strlen(str);
+      while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
+        str[--sl] = '\0';
+      if (sl == 0)
+        continue;
+    }
 
     if (strncmp("<!--", str, 4) == 0)
     {
@@ -688,7 +699,13 @@ static int load_script(const char* fn)
             // if the comment end was not found get another line
             if (!found)
             {
-                fscanf_result = fscanf(f, "%[^\n]\n", str);
+                fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
+                if (fscanf_result != EOF)
+                {
+                  size_t sl = strlen(str);
+                  while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
+                    str[--sl] = '\0';
+                }
                 tmpStr = str;
             }
 
@@ -698,14 +715,20 @@ static int load_script(const char* fn)
  
                 if (strlen(tmpStr) > 0)
                 {
-                    // copy the rest of the line into str for processing
-                    strncpy(str, tmpStr, strlen(tmpStr));
-                    str[strlen(tmpStr)] = '\0';
+                    // copy the rest of the line into str for processing (overlapping safe)
+                    size_t rlen = strlen(tmpStr);
+                    memmove(str, tmpStr, rlen + 1);
                 }
                 else
                 {
                     // str needs another line, this one is used up
-                    fscanf_result = fscanf(f, "%[^\n]\n", str);
+                    fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
+                    if (fscanf_result != EOF)
+                    {
+                      size_t sl = strlen(str);
+                      while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
+                        str[--sl] = '\0';
+                    }
                     tmpStr = str;
                 }
                 
@@ -756,8 +779,9 @@ static int load_script(const char* fn)
       if (curScript==NULL)
       {
         fprintf(stderr, "CRITICAL XML ERROR: <page> should be in a <script> in file %s line (todo)", fn);
+        fclose(f);
         close_script();
-        return 0;
+        return -1;
       }
 
       if (curScript->pages==NULL)
@@ -793,8 +817,9 @@ static int load_script(const char* fn)
       if (curPage == NULL)
       {
         fprintf(stderr, "CRITICAL XML ERROR: <text> should be in a <page> in file %s line (todo)", fn);
+        fclose(f);
         close_script();
-        return 0;
+        return -1;
       }
 
       if (curPage->items == NULL) 
@@ -820,7 +845,7 @@ static int load_script(const char* fn)
         {
           char* t = get_quote(&str[i+5]);
 
-          if (strlen(t)>=1)
+          if (t && strlen(t)>=1)
           {
             if ((t[0] == 'l') || (t[0]=='L'))
               curItem->align='l';	// left
@@ -847,28 +872,34 @@ static int load_script(const char* fn)
       /* --- grab the text between <text> and </text> --- */
       {
         int start, finish;
+        int slen = (int)strlen(str);
 
-        for (start = 5; start < strlen(str) - 5 && str[start] != '>'; start++);
-
-        start++; // advance passed the '>'
-
-        for (finish = strlen(str) - 6; finish > 5; finish--)
-           if (strncmp( "</text>", &str[finish], 7) == 0)
-             break;
-
-        finish--; // advance passed the '<'
-
-        if (start <= finish)
+        if (slen > 5)
         {
-          curItem->data = (char*)calloc(1, finish - start + 2);
-          strncpy(curItem->data, &str[start], finish - start + 1);
-        }
-        else
-        {
-          if (start == finish + 1)
+          for (start = 5; start < slen - 5 && str[start] != '>'; start++);
+
+          start++; // advance passed the '>'
+
+          for (finish = slen - 6; finish > 5; finish--)
+             if (strncmp( "</text>", &str[finish], 7) == 0)
+               break;
+
+          finish--; // advance passed the '<'
+
+          if (start <= finish)
           {
-            curItem->data = (char*)calloc(1, 2);
-            curItem->data[0]=' ';
+            curItem->data = (char*)calloc(1, finish - start + 2);
+            if (curItem->data)
+              strncpy(curItem->data, &str[start], finish - start + 1);
+          }
+          else
+          {
+            if (start == finish + 1)
+            {
+              curItem->data = (char*)calloc(1, 2);
+              if (curItem->data)
+                curItem->data[0]=' ';
+            }
           }
         }
       }
@@ -881,8 +912,9 @@ static int load_script(const char* fn)
         fprintf(stderr,
                 "CRITICAL XML ERROR: <img> should be in a <page> in file %s line (todo)",
                fn);
+        fclose(f);
         close_script();
-        return 0; //Return control to the main program for a clean exit
+        return -1; //Return control to the main program for a clean exit
       }
 
       if (curPage->items == NULL)
@@ -917,7 +949,7 @@ static int load_script(const char* fn)
         {
           char* t = get_quote(&str[i + 5]);
 
-          if (strlen(t) >= 1)
+          if (t && strlen(t) >= 1)
           {
             if ((t[0] == 'l') || (t[0] == 'L'))
                curItem->align='l';	// left
@@ -942,8 +974,9 @@ static int load_script(const char* fn)
         fprintf(stderr,
                 "CRITICAL XML ERROR: <bkgd> should be in a <page> in file %s line (todo)",
                fn);
+        fclose(f);
         close_script();
-        return 0; //Return control to the main program for a clean exit
+        return -1; //Return control to the main program for a clean exit
       }
 
       if (curPage->items == NULL)
@@ -975,8 +1008,9 @@ static int load_script(const char* fn)
         fprintf(stderr,
                 "CRITICAL XML ERROR: <wav> should be in a <page> in file %s line (todo)",
                 fn);
+        fclose(f);
         close_script();
-        return 0;  /* Return control to main program for a clean exit */
+        return -1;  /* Return control to main program for a clean exit */
       }
 
       if (curPage->items == NULL)
@@ -1002,7 +1036,7 @@ static int load_script(const char* fn)
         {
           char* t = get_quote(&str[i + 4]);
 
-          if (strlen(t) >= 1)
+          if (t && strlen(t) >= 1)
           {
             if ((t[0] == 't') || (t[0]=='T'))
               curItem->loop = 1;
@@ -1019,8 +1053,9 @@ static int load_script(const char* fn)
                 "CRITICAL XML ERROR: <prac> should be in a <page> in file %s line (todo)",
 
                 fn);
+        fclose(f);
         close_script();
-        return 0; /* Return control to the main program for a clean exit */
+        return -1; /* Return control to the main program for a clean exit */
       }
 
       if (curPage->items == NULL)
@@ -1048,7 +1083,7 @@ static int load_script(const char* fn)
         {
           char* t = get_quote(&str[i + 5]);
 
-          if (strlen(t) >= 1)
+          if (t && strlen(t) >= 1)
           {
             if ((t[0] == 'l') || (t[0]=='L'))
               curItem->align = 'l';	// left
@@ -1068,28 +1103,34 @@ static int load_script(const char* fn)
 
       { /* --- grab the text between <prac> and </prac> --- */
         int start, finish;
+        int slen = (int)strlen(str);
 
-        for (start = 5; start < strlen(str) - 5 && str[start] != '>'; start++);
-
-        start++; // advance passed the '>/* --- grab the text between <prac> and </prac> --- */'
-
-        for (finish = strlen(str) - 6; finish > 5; finish--)
-          if (strncmp("</prac>", &str[finish], 7) == 0)
-            break;
-
-        finish--; // advance passed the '<'
-
-        if (start <= finish)
+        if (slen > 5)
         {
-          curItem->data = (char*)calloc(1, finish - start + 2);
-          strncpy(curItem->data, &str[start], finish - start + 1);
-        }
-        else
-        {
-          if (start == finish + 1)
+          for (start = 5; start < slen - 5 && str[start] != '>'; start++);
+
+          start++; // advance passed the '>/* --- grab the text between <prac> and </prac> --- */'
+
+          for (finish = slen - 6; finish > 5; finish--)
+            if (strncmp("</prac>", &str[finish], 7) == 0)
+              break;
+
+          finish--; // advance passed the '<'
+
+          if (start <= finish)
           {
-            curItem->data = (char*)calloc(1, 2);
-            curItem->data[0]=' ';
+            curItem->data = (char*)calloc(1, finish - start + 2);
+            if (curItem->data)
+              strncpy(curItem->data, &str[start], finish - start + 1);
+          }
+          else
+          {
+            if (start == finish + 1)
+            {
+              curItem->data = (char*)calloc(1, 2);
+              if (curItem->data)
+                curItem->data[0]=' ';
+            }
           }
         }
       }
@@ -1101,8 +1142,9 @@ static int load_script(const char* fn)
         fprintf(stderr,
                "CRITICAL XML ERROR: <waitforinput> should be in a <page> in file %s line (todo)",
                 fn);
+        fclose(f);
         close_script();
-        return 0;
+        return -1;
       }
 
       if (curPage->items == NULL)
@@ -1126,8 +1168,9 @@ static int load_script(const char* fn)
         fprintf(stderr,
                "CRITICAL XML ERROR: <waitforchar> should be in a <page> in file %s line (todo)",
                fn);
+        fclose(f);
         close_script();
-        return 0;
+        return -1;
       }
 
       if (curPage->items == NULL)
@@ -1164,11 +1207,12 @@ static int load_script(const char* fn)
 
 static void run_script(void)
 {
-	
+  const size_t tts_buf_cap = 1000000;
   /* Used to announce the Lesson instruction */
   char *tts_buffer;
-  tts_buffer = malloc(sizeof(char)*1000000);
-  tts_buffer[0] = '\0';
+  tts_buffer = malloc(tts_buf_cap);
+  if (tts_buffer)
+    tts_buffer[0] = '\0';
 	
   /* FIXME FNLEN doesn't make sense for size of these arrays */
   Mix_Chunk* sounds[FNLEN] = {NULL};
@@ -1297,7 +1341,7 @@ static void run_script(void)
             SDL_BlitSurface(img, NULL, T4K_GetScreen(), &loc);
 
             /* --- does it do click and play --- */
-            if (curItem->onclick)
+            if (curItem->onclick && numClicks < FNLEN)
             {
               if (settings.sys_sound)
                 clickWavs[numClicks] = LoadSound(curItem->onclick);
@@ -1341,8 +1385,13 @@ static void run_script(void)
         {
           if (!curItem->data)
             break;
-		  /* Append each text line's to the lesson instruction */
-          strcat(tts_buffer,curItem->data);
+          /* Append each text line's to the lesson instruction */
+          if (tts_buffer)
+          {
+            size_t cur_len = strlen(tts_buffer);
+            if (cur_len + 1 < tts_buf_cap)
+              strncat(tts_buffer, curItem->data, tts_buf_cap - cur_len - 1);
+          }
 	
           SDL_Surface* img;
           SDL_Color* col;
@@ -1372,25 +1421,26 @@ static void run_script(void)
 
             if ((shown > 0) && (curItem->data[shown] == ' '))
               shown++;
-            strncpy(tmp, &curItem->data[shown], FNLEN - 1);
-            tmp[FNLEN - 1] = 0;
-            tmp[strlen(curItem->data) - shown] = 0;
-
-            for (toshow = strlen(&curItem->data[shown]); !ok; toshow--)
             {
-              if (toshow + 1 > FNLEN)
-                continue;
+              size_t rem = strlen(&curItem->data[shown]);
+              if (rem >= FNLEN)
+                rem = FNLEN - 1;
+              strncpy(tmp, &curItem->data[shown], rem);
+              tmp[rem] = 0;
 
-              tmp[toshow] = 0;
- 
-              img = SimpleText(tmp, (int)curItem->size, col);
+              for (toshow = (int)rem; !ok && toshow > 0; toshow--)
+              {
+                tmp[toshow] = 0;
 
-              if (img)
-              { 
-                if (img->w + 20 < T4K_GetScreen()->w)
-                  ok = 1;
-                SDL_FreeSurface(img);
-                img = NULL;
+                img = SimpleText(tmp, (int)curItem->size, col);
+
+                if (img)
+                {
+                  if (img->w + 20 < T4K_GetScreen()->w)
+                    ok = 1;
+                  SDL_FreeSurface(img);
+                  img = NULL;
+                }
               }
             }
 
@@ -1408,8 +1458,11 @@ static void run_script(void)
               /* --- if user specifies y location, use it --- */
               if (curItem->y >= 0)
                 loc.y = curItem->y;
-              else 
-                loc.y=y; y+=loc.h;
+              else
+              {
+                loc.y = y;
+                y += loc.h;
+              }
 
               /* --- if user specifies x location, use it --- */
               if (curItem->x >= 0)
@@ -1448,13 +1501,15 @@ static void run_script(void)
         case itemWAV:
         {
           // HACK, we need to make sure no more than 8 sounds or so..
-          sounds[numWavs] = LoadSound( curItem->data );
+          if (numWavs < FNLEN)
+          {
+            sounds[numWavs] = LoadSound( curItem->data );
 
-          // let audio.c handle calls to SDL_mixer
-          //Mix_PlayChannel( numWavs, sounds[numWavs], -curItem->loop );
-          
-          PlaySoundLoop( sounds[numWavs], -curItem->loop );
-          numWavs++;
+            // let audio.c handle calls to SDL_mixer
+            //Mix_PlayChannel( numWavs, sounds[numWavs], -curItem->loop );
+            PlaySoundLoop( sounds[numWavs], -curItem->loop );
+            numWavs++;
+          }
           break;
         }
 
@@ -1468,8 +1523,11 @@ static void run_script(void)
           T4K_PresentScreen();
           
           /* Announce the lesson instruction */
-		  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",tts_buffer);
-		  tts_buffer[0] = '\0'; 
+          if (tts_buffer)
+          {
+            T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",tts_buffer);
+            tts_buffer[0] = '\0';
+          }
 
           while (!done)
           {
@@ -1544,8 +1602,11 @@ static void run_script(void)
           int done = 0;
           
           /* Announce the lesson instruction */
-		  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",tts_buffer);
-		  tts_buffer[0] = '\0';          
+          if (tts_buffer)
+          {
+            T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",tts_buffer);
+            tts_buffer[0] = '\0';
+          }
           
           
           // Make sure everything is on screen 
@@ -1603,10 +1664,13 @@ static void run_script(void)
         case itemPRAC:
         {
           wchar_t wide_buf[FNLEN];
-          ConvertFromUTF8(wide_buf, curItem->data, FNLEN);
-          if (Phrases(wide_buf) == 1)
+          if (curItem->data)
           {
-            curPage = NULL;
+            ConvertFromUTF8(wide_buf, curItem->data, FNLEN);
+            if (Phrases(wide_buf) == 1)
+            {
+              curPage = NULL;
+            }
           }
           break;
         }
@@ -1745,7 +1809,7 @@ static void close_script(void)
 
 static int is_xml_file(const struct dirent* xml_dirent)
 {
-  if (!xml_dirent || !xml_dirent->d_name)
+  if (!xml_dirent)
     return 0;
   size_t len = strlen(xml_dirent->d_name);
   if (len < 4)

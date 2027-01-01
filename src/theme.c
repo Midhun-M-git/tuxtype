@@ -71,7 +71,7 @@ void ChooseTheme(void)
   strncpy(old_theme_path, settings.theme_data_path, FNLEN - 1);
   strncpy(old_theme_name, settings.theme_name, FNLEN - 1);
 
-  sprintf(fn, "%s/themes/", settings.default_data_path);
+  snprintf(fn, sizeof(fn), "%s/themes/", settings.default_data_path);
   themesDir = opendir(fn);
 
   if (!themesDir)
@@ -96,13 +96,16 @@ void ChooseTheme(void)
     sprintf(fn, "%s/themes/%s", settings.default_data_path, themesFile->d_name);
 
     /* CheckFile() returns 2 if dir, 1 if file, 0 if neither: */
-    if (CheckFile(fn) == 2)
+    if (CheckFile(fn) == 2 && themes < MAX_LANGUAGES)
     {
       /* HACK: we should get the names from file :) */
-      strncpy( themeNames[themes], themesFile->d_name, FNLEN-1);
+      strncpy(themeNames[themes], themesFile->d_name, FNLEN - 1);
+      themeNames[themes][FNLEN - 1] = '\0';
       /* Make sure theme name is capitalized: */
-      themeNames[themes][0] = toupper(themeNames[themes][0]);
-      strncpy( themePaths[themes++], themesFile->d_name, FNLEN-1 );
+      themeNames[themes][0] = (char)toupper((unsigned char)themeNames[themes][0]);
+      strncpy(themePaths[themes], themesFile->d_name, FNLEN - 1);
+      themePaths[themes][FNLEN - 1] = '\0';
+      themes++;
     }
   } while (1);
 
@@ -137,6 +140,7 @@ void ChooseTheme(void)
     if (left) SDL_FreeSurface(left);
     if (right) SDL_FreeSurface(right);
     world = left = right = NULL;
+    settings.use_english = old_use_english;
     return;
   }
 

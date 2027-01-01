@@ -158,10 +158,10 @@ int Pause(void)
 							selected_opt = (selected_opt + 1) % NUM_SELECTIONS;
 
 						if (settings.sys_sound) {
-							if (selected_opt == SEL_SFX)
-								T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, _("Sound effects volume"));
-							else if (selected_opt == SEL_MUSIC)
-								T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, _("Music volume"));
+  if (selected_opt == SEL_SFX)
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Sound effects volume"));
+  else if (selected_opt == SEL_MUSIC)
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Music volume"));
 							else if (selected_opt == SEL_SPEECH_RATE)
 								T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, _("Speech rate %s"), get_speech_rate_label(tts_rate));
 						}
@@ -232,23 +232,26 @@ int Pause(void)
 				/* check to see if they clicked a bar */
 
 				if ((x > rectLeft.x + rectLeft.w) && (x < rectRight.x)) {
-					if ((y >= rectLeft.y) && (y <= rectLeft.y + rectLeft.h)) {
-						sfx_volume = 4+(int)(128.0 * ((x - rectLeft.x - rectLeft.w - 1.0) / (rectRight.x - rectLeft.x - rectLeft.w - 2.0)));
-						selected_opt = SEL_SFX;
-					}
-					if ((y >= rectDown.y) && (y <= rectDown.y + rectDown.h)) {
-						mus_volume = 4+(int)(128.0 * ((x - rectLeft.x - rectLeft.w - 1.0) / (rectRight.x - rectLeft.x - rectLeft.w - 2.0)));
-						selected_opt = SEL_MUSIC;
-					}
+					float span = (float)(rectRight.x - rectLeft.x - rectLeft.w - 2);
+					if (span > 0.0f) {
+						if ((y >= rectLeft.y) && (y <= rectLeft.y + rectLeft.h)) {
+							sfx_volume = 4+(int)(128.0 * ((x - rectLeft.x - rectLeft.w - 1.0) / span));
+							selected_opt = SEL_SFX;
+						}
+						if ((y >= rectDown.y) && (y <= rectDown.y + rectDown.h)) {
+							mus_volume = 4+(int)(128.0 * ((x - rectLeft.x - rectLeft.w - 1.0) / span));
+							selected_opt = SEL_MUSIC;
+						}
 
-					/* Speech-rate bar: spans the same x-range, mapped to 5 discrete levels */
-					if ((y >= rectSrateDown.y) && (y <= rectSrateDown.y + rectSrateDown.h)) {
-						float ratio = (float)(x - (rectLeft.x + rectLeft.w + 1)) / (float)(rectRight.x - rectLeft.x - rectLeft.w - 2);
-						if (ratio < 0.0f) ratio = 0.0f;
-						if (ratio > 1.0f) ratio = 1.0f;
-						tts_rate = (int)(ratio * 5.0f);
-						if (tts_rate > 4) tts_rate = 4;
-						selected_opt = SEL_SPEECH_RATE;
+						/* Speech-rate bar: spans the same x-range, mapped to 5 discrete levels */
+						if ((y >= rectSrateDown.y) && (y <= rectSrateDown.y + rectSrateDown.h)) {
+							float ratio = (float)(x - (rectLeft.x + rectLeft.w + 1)) / span;
+							if (ratio < 0.0f) ratio = 0.0f;
+							if (ratio > 1.0f) ratio = 1.0f;
+							tts_rate = (int)(ratio * 5.0f);
+							if (tts_rate > 4) tts_rate = 4;
+							selected_opt = SEL_SPEECH_RATE;
+						}
 					}
 				}
 				/* +/- arrow buttons for speech rate */

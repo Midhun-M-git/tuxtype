@@ -324,7 +324,7 @@ int Mix_Volume(int channel, int vol);
 #ifdef SDL_SetColorKey
 #undef SDL_SetColorKey
 #endif
-#define SDL_SetColorKey(surf, flag, key) SDL_SetSurfaceColorKey(surf, true, key)
+#define SDL_SetColorKey(surf, flag, key) SDL_SetSurfaceColorKey(surf, (flag) != 0, key)
 
 #ifndef SDL_SRCCOLORKEY
 #define SDL_SRCCOLORKEY 1

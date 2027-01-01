@@ -170,7 +170,7 @@ int Phrases(wchar_t* pphrase )
 
   //Braille Variables
   wchar_t pressed_letters[1000];
-  int braille_iter;
+  int braille_iter = 0;
   int braille_capital = 0;
   int braille_numbers = 0;
   braille_letter_pos = 0;
@@ -285,9 +285,12 @@ int Phrases(wchar_t* pphrase )
         /* Draw the phrase to be typed up to the next wrapping point: */
         DEBUGCODE
         {
-          wchar_t buf[200];
-          wcsncpy(buf, &phrases[cur_phrase][prev_wrap], wrap_pt + 1); 
-          buf[wrap_pt + 1]= '\0';
+          wchar_t buf[MAX_PHRASE_LENGTH];
+          int copy_len = wrap_pt + 1;
+          if (copy_len < 0) copy_len = 0;
+          if (copy_len >= MAX_PHRASE_LENGTH) copy_len = MAX_PHRASE_LENGTH - 1;
+          wcsncpy(buf, &phrases[cur_phrase][prev_wrap], copy_len);
+          buf[copy_len]= '\0';
           fprintf(stderr, "wrap_pt = %d\t cursor = %d\t prev_wrap = %d\n",
                           wrap_pt, cursor, prev_wrap);
           fprintf(stderr, "Phrase to be typed is: %S\n", buf);
@@ -311,9 +314,12 @@ int Phrases(wchar_t* pphrase )
 
         DEBUGCODE
         {
-          wchar_t buf[200];
-          wcsncpy(buf, &phrases[cur_phrase][prev_wrap], cursor - prev_wrap); 
-          buf[cursor - prev_wrap]= '\0';
+          wchar_t buf[MAX_PHRASE_LENGTH];
+          int copy_len = cursor - prev_wrap;
+          if (copy_len < 0) copy_len = 0;
+          if (copy_len >= MAX_PHRASE_LENGTH) copy_len = MAX_PHRASE_LENGTH - 1;
+          wcsncpy(buf, &phrases[cur_phrase][prev_wrap], copy_len);
+          buf[copy_len]= '\0';
           fprintf(stderr, "wrap_pt = %d\t cursor = %d\t prev_wrap = %d\n",
                           wrap_pt, cursor, prev_wrap);
           fprintf(stderr, "Text typed so far is: %S\n", buf);
@@ -490,7 +496,7 @@ int Phrases(wchar_t* pphrase )
           continue;
 
         /* Store Braille chord keys until key release when Braille mode is active */
-        if (settings.braille && !event.key.repeat)
+        if (settings.braille && !event.key.repeat && !(event.key.key & SDLK_SCANCODE_MASK))
         {
           wchar_t dot = braille_map_input_key((wchar_t)(event.key.key & 0xFFFF));
           int dup = 0;
@@ -632,11 +638,19 @@ int Phrases(wchar_t* pphrase )
         start = a;
 
         total += keytimes[cursor];
-        sprintf(time_str, "%.2f %s", (float) total / 1000, _("sec"));
-        sprintf(chars_typed_str, "%d", correct_chars);
-        sprintf(cpm_str, "%.1f", (float) correct_chars /((float)total/60000));
-        sprintf(wpm_str, "%.1f", (float) ((float) correct_chars/5) /((float) total/60000));
-        sprintf(errors_str, "%d", wrong_chars);
+        snprintf(time_str, sizeof(time_str), "%.2f %s", (float) total / 1000.0f, _("sec"));
+        snprintf(chars_typed_str, sizeof(chars_typed_str), "%d", correct_chars);
+        if (total > 0)
+        {
+          snprintf(cpm_str, sizeof(cpm_str), "%.1f", (float) correct_chars / ((float)total / 60000.0f));
+          snprintf(wpm_str, sizeof(wpm_str), "%.1f", ((float) correct_chars / 5.0f) / ((float) total / 60000.0f));
+        }
+        else
+        {
+          snprintf(cpm_str, sizeof(cpm_str), "0.0");
+          snprintf(wpm_str, sizeof(wpm_str), "0.0");
+        }
+        snprintf(errors_str, sizeof(errors_str), "%d", wrong_chars);
 
         /* Calculate accuracy, avoiding divide-by-zero error: */
         if (correct_chars + wrong_chars == 0)
@@ -664,9 +678,10 @@ int Phrases(wchar_t* pphrase )
           else
           {
             wchar_t *rem_letters = get_next_word_letters(cur_phrase, cursor, 1);
+            char rem_utf8[512];
             PlaySound(snd_ok);
-            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%S",
-                        rem_letters ? rem_letters : L"");
+            ConvertToUTF8(rem_letters ? rem_letters : L"", rem_utf8, sizeof(rem_utf8));
+            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", rem_utf8);
             free(rem_letters);
           }
 
@@ -718,7 +733,12 @@ int Phrases(wchar_t* pphrase )
               {
                 while (SDL_PollEvent(&event))
                 {
-                  if ((event.type == SDL_EVENT_KEY_DOWN)
+                  if (event.type == SDL_EVENT_QUIT)
+                  {
+                    done = 1;
+                    quit = 1;
+                  }
+                  else if ((event.type == SDL_EVENT_KEY_DOWN)
                     ||(event.type == SDL_EVENT_MOUSE_BUTTON_DOWN))
                     done = 1;
                 }
@@ -812,18 +832,21 @@ int Phrases(wchar_t* pphrase )
               if (ascii_mismatch_streak >= 3 && !layout_hint_spoken)
               {
                 wchar_t *next_letters = get_next_word_letters(cur_phrase, cursor, 1);
+                char next_utf8[512];
                 layout_hint_spoken = 1;
+                ConvertToUTF8(next_letters ? next_letters : L"", next_utf8, sizeof(next_utf8));
                 T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
-                            "Please switch keyboard layout to %s. Type %S",
+                            "Please switch keyboard layout to %s. Type %s",
                             settings.theme_name[0] ? settings.theme_name : "selected language",
-                            next_letters ? next_letters : L"");
+                            next_utf8);
                 free(next_letters);
               }
               else
               {
                 wchar_t *next_letters = get_next_word_letters(cur_phrase, cursor, 1);
-                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "Type %S",
-                            next_letters ? next_letters : L"");
+                char next_utf8[512];
+                ConvertToUTF8(next_letters ? next_letters : L"", next_utf8, sizeof(next_utf8));
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "Type %s", next_utf8);
                 free(next_letters);
               }
             }
@@ -856,8 +879,13 @@ int Phrases(wchar_t* pphrase )
                   }
                 }
                 tts_temp_buf[len] = L'\0';
-                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "Type %S with dot %S",
-                            next_ltr ? next_ltr : L"", tts_temp_buf);
+                {
+                  char next_utf8[512], dots_utf8[512];
+                  ConvertToUTF8(next_ltr ? next_ltr : L"", next_utf8, sizeof(next_utf8));
+                  ConvertToUTF8(tts_temp_buf, dots_utf8, sizeof(dots_utf8));
+                  T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "Type %s with dot %s",
+                              next_utf8, dots_utf8);
+                }
                 free(next_ltr);
               }
             }
@@ -1043,12 +1071,16 @@ static void recalc_positions(void)
     fprintf(stderr, "Entering recalc_positions(), screen is %d x %d\n", screen->w, screen->h); 
   }
 
-  if (!keyboard
+  if (!screen
+    ||!keyboard
     ||!tux_win
     ||!tux_win->frame[0]
+    ||!tux_stand
+    ||!tux_stand->frame[0]
     ||!hand[0])
   {
     fprintf(stderr, "recalc_positions() - needed ptr invalid - returning\n");
+    return;
   } 
 
   /* Screen is divided into three areas or 'panes' : */
@@ -1228,11 +1260,24 @@ static void practice_unload_media(void)
     SDL_FreeSurface(keyboard);
   keyboard = NULL;
 
-  for (i = 0; i < 10; i++) 
+  for (i = 0; i < 11; i++)
   {
     if (hand[i])
       SDL_FreeSurface(hand[i]);
     hand[i] = NULL;
+  }
+
+  for (i = 1; i < 65; i++)
+  {
+    if (braille_hand[i])
+      SDL_FreeSurface(braille_hand[i]);
+    braille_hand[i] = NULL;
+  }
+
+  if (snd_ok)
+  {
+    Mix_FreeChunk(snd_ok);
+    snd_ok = NULL;
   }
 
   if (tux_stand)
@@ -1289,16 +1334,16 @@ static int load_phrases(const char* phrase_file)
   /* If using theme, look there first: */
   if (!settings.use_english)
   {
-    sprintf(fn , "%s/%s", settings.theme_data_path, phrase_file);
-    if (CheckFile(fn))
+    snprintf(fn, sizeof(fn), "%s/%s", settings.theme_data_path, phrase_file);
+    if (CheckFile(fn) == 1)
       found = 1;
   }
 
   /* Now checking English: */
   if (!found)
   {
-    sprintf(fn , "%s/%s", settings.default_data_path, phrase_file);
-    if (CheckFile(fn))
+    snprintf(fn, sizeof(fn), "%s/%s", settings.default_data_path, phrase_file);
+    if (CheckFile(fn) == 1)
       found = 1;
   }
 
@@ -1311,8 +1356,9 @@ static int load_phrases(const char* phrase_file)
 
   DEBUGCODE { printf("load_phrases(): phrases file is '%s'\n", fn ); }
 
-  /* We know it will open OK because we already ran CheckFile() on it */ 
   fp = fopen(fn, "r");
+  if (!fp)
+    return 0;
 
   /* So now copy each line into phrases array: */
   /* NOTE we need to convert to wchar_t so just fscanf won't work! */
@@ -1389,15 +1435,15 @@ static int find_next_wrap(const wchar_t* wstr, int font_size, int width)
     DOUT(i);
 
     /* If exited because space found, back up one so we are at last char in word: */
-    if (wstr[i] == ' ')
+    if (i < phr_length && wstr[i] == ' ')
       word_end = i - 1;
     else
-      word_end = i;
+      word_end = (i > 0) ? (i - 1) : 0;
 
     /* See if we have exceeded the width */
     /* Copy string into buf and null terminate after point to be checked: */
-    wcsncpy(buf, wstr, MAX_PHRASE_LENGTH);
-    buf[word_end + 1] = '\0';
+    wcsncpy(buf, wstr, MAX_PHRASE_LENGTH - 1);
+    buf[(word_end + 1 < MAX_PHRASE_LENGTH) ? (word_end + 1) : (MAX_PHRASE_LENGTH - 1)] = L'\0';
     DEBUGCODE{ fprintf(stderr, "buf = %S\n", buf);}
 
     /* Need to convert to UTF8 because couldn't get UNICODE version to work: */
@@ -1626,18 +1672,21 @@ void set_hand(int cursor,int cur_phrase)
     {
 			
 			int key = GetIndex(get_effective_target_char(phrases[cur_phrase], (size_t)cursor));
-			int fing = GetFinger(key);
-			int shift = GetShift(key);
-			keypress1 = GetKeypress1(key);
-			keypress2 = GetKeypress2(key);
+			int fing = (key >= 0) ? GetFinger(key) : -1;
+			int shift = (key >= 0) ? GetShift(key) : -1;
+			keypress1 = (key >= 0) ? GetKeypress1(key) : NULL;
+			keypress2 = (key >= 0) ? GetKeypress2(key) : NULL;
  
-			SDL_BlitSurface(CurrentBkgd(), &hand_loc, screen, &hand_loc);
-			SDL_BlitSurface(hands, NULL, screen, &hand_loc);
+			if (CurrentBkgd())
+				SDL_BlitSurface(CurrentBkgd(), &hand_loc, screen, &hand_loc);
+			if (hands)
+				SDL_BlitSurface(hands, NULL, screen, &hand_loc);
 
-			if (fing >= 0) 
+			if (fing >= 0 && fing < 11 && hand[fing])
 				SDL_BlitSurface(hand[fing], NULL, screen, &hand_loc);
 
-			SDL_BlitSurface(hand_shift[shift], NULL, screen, &hand_loc);
+			if (shift >= 0 && shift < 3 && hand_shift[shift])
+				SDL_BlitSurface(hand_shift[shift], NULL, screen, &hand_loc);
 
 			if (keypress1)
 			{
@@ -1711,17 +1760,21 @@ static void sync_braille_letter_pos(const wchar_t *phrase, int idx)
 static void say_practice_word_cue(int cur_phrase_idx, int cur_pos, int include_word)
 {
 	wchar_t *letters = get_next_word_letters(cur_phrase_idx, cur_pos, 1);
+	char letters_utf8[512];
+	ConvertToUTF8(letters ? letters : L"", letters_utf8, sizeof(letters_utf8));
 	if (include_word)
 	{
 		wchar_t *word = get_next_word(cur_phrase_idx, cur_pos);
-		T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%S. %S",
-		            word ? word : L"", letters ? letters : L"");
+		char word_utf8[512];
+		ConvertToUTF8(word ? word : L"", word_utf8, sizeof(word_utf8));
+		T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s. %s",
+		            word_utf8, letters_utf8);
 		free(word);
 	}
 	else
 	{
-		T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%S",
-		            letters ? letters : L"");
+		T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
+		            letters_utf8);
 	}
 	free(letters);
 }

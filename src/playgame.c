@@ -155,7 +155,7 @@ static void fish_hint(wchar_t *dest, const wchar_t *word, int typed)
 /* Should these be constants? */
 static int tux_max_width = 0;                // the max width of the images of tux
 static int number_max_w = 0;                 // the max width of a number image
-static int tts_announcer_switch = 1;
+static SDL_AtomicInt tts_announcer_switch = {1};
 static int braille_letter_pos=0;
 
 //static SDL_Surface* background = NULL;
@@ -311,7 +311,7 @@ int PlayCascade(int diflevel)
   /* Call announcer function in thread which annonce the word to type.
      Thread is created after initial level setup so startup lives announcement
      is queued first and not interrupted. */
-  tts_announcer_switch = 1;
+  SDL_SetAtomicInt(&tts_announcer_switch, 1);
 
   TuxInput_BeginSession(T4K_GetWindow(), NULL, settings.braille != 0);
 
@@ -469,8 +469,8 @@ int PlayCascade(int diflevel)
                 break;
 
               case SDLK_F6:
-                settings.o_lives = settings.o_lives - 10;
-                curlives = curlives - 10;
+                settings.o_lives = SDL_max(0, settings.o_lives - 10);
+                curlives = SDL_max(0, curlives - 10);
                 handled_control = true;
                 break;
 
@@ -486,15 +486,16 @@ int PlayCascade(int diflevel)
 				break;
 
               case SDLK_F10:
-                /* NOTE this could be used to "cheat" by wiping out all the */
-                /* current words if the player is about to lose.            */
-                /* first wipe out old blits because screen size is changing */
-                /* and otherwise we would segfault:                         */
+                /* Stop TTS thread before ResetObjects()/SwitchScreenMode() frees screen/words */
+                stop_tts_announcer();
                 ResetBlitQueue();
                 //numupdates = 0;
                 SwitchScreenMode();
                 DrawBackground();
                 ResetObjects();
+                SDL_SetAtomicInt(&tts_announcer_switch, 1);
+                if (!tts_announcer_thread)
+                  tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
                 handled_control = true;
                 break;
 
@@ -506,13 +507,13 @@ int PlayCascade(int diflevel)
 
 			   /* Fish left */
 			   case SDLK_F1:
-				tts_announcer_switch = 2;
+				SDL_SetAtomicInt(&tts_announcer_switch, 2);
 				handled_control = true;
 				break;
 			
 			   /* lives remaining */
 			   case SDLK_F2:
-				tts_announcer_switch = 3;
+				SDL_SetAtomicInt(&tts_announcer_switch, 3);
 				handled_control = true;
 				break;				
 
@@ -533,7 +534,7 @@ int PlayCascade(int diflevel)
 				  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Pause Released!"));
 				  //Call announcer function in thread which annonces the word to type
 				  stop_tts_announcer();
-				  tts_announcer_switch = 1;
+				  SDL_SetAtomicInt(&tts_announcer_switch, 1);
 				  if (!tts_announcer_thread)
 					tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
 				  DrawBackground();
@@ -546,7 +547,8 @@ int PlayCascade(int diflevel)
           }
 
           if (!handled_control && settings.braille && !event.key.repeat &&
-              !TuxInput_IsModifierKey(event.key.key))
+              !TuxInput_IsModifierKey(event.key.key) &&
+              !(event.key.key & SDLK_SCANCODE_MASK))
           {
             wchar_t dot = braille_map_input_key((wchar_t)(event.key.key & 0xFFFF));
             int dup = 0;
@@ -793,7 +795,7 @@ int PlayCascade(int diflevel)
      {
 		fishies = 0; //Otherwise thread will announce old words and cause segfault
 		stop_tts_announcer();
-		tts_announcer_switch = 1;
+		SDL_SetAtomicInt(&tts_announcer_switch, 1);
 		if (!tts_announcer_thread)
 			tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
 	 }
@@ -1093,6 +1095,8 @@ static void DrawNumbers(int num, int x, int y, int places)
     for (i = 0; i < needed_places; i++)
     {
       uddernumber = numnuts[i] - '0';
+      if (uddernumber < 0 || uddernumber >= NUM_NUMS || !number[uddernumber])
+        continue;
       DrawObject(number[uddernumber], x, y);
       x += number[uddernumber]->w;
     }
@@ -1132,6 +1136,8 @@ static void EraseNumbers(int num, int x, int y, int places)
     }
     for (i = 0; i < needed_places; i++) {
         uddernumber = numnuts[i] - '0';
+        if (uddernumber < 0 || uddernumber >= NUM_NUMS || !number[uddernumber])
+            continue;
         EraseObject(number[uddernumber], x, y);
         x += number[uddernumber]->w;
     }
@@ -1314,14 +1320,24 @@ static void SpawnFishies(int diflevel, int* fishies, int* frame)
   }
 
   /* See how long of a word will fit the length of our screen: */
+  if (!fish_sprite || !fish_sprite->frame[0] || fish_sprite->frame[0]->w <= 0)
+    return;
   max_length = screen->w / fish_sprite->frame[0]->w;
+  if (max_length <= 0)
+    return;
 
-  do
   {
-    new_word = GetWord();
-    if (!new_word) break;
+    int tries = 0;
+    do
+    {
+      new_word = GetWord();
+      if (!new_word) break;
+      tries++;
+    }
+    while (wcslen(new_word) > (size_t)max_length && tries < MAX_NUM_WORDS);
+    if (tries >= MAX_NUM_WORDS && new_word && wcslen(new_word) > (size_t)max_length)
+      new_word = NULL;
   }
-  while(wcslen(new_word) > max_length);
 
   /* See if we get a valid word before we move on: */
   if (!new_word)
@@ -1474,9 +1490,12 @@ static void AddSplat(int* splats, struct fishypoo* f, int* curlives, int* frame)
 
   LOG("Enterint AddSplat()\n");
 
-  for ( i = 0; i < fish_cells(f->word); i++ )
+  if (!f || !f->word || !fish_sprite || !fish_sprite->frame[0] || !splat_sprite || !splat_sprite->frame[0])
+    return;
+
+  for ( i = 0; i < fish_cells(f->word) && *splats < MAX_FISHIES_HARD; i++ )
   {
-	splat_object[*splats].x = int_restrict( 0, f->x+(fish_sprite->frame[0]->w*i) + ((fish_sprite->frame[fish_sprite->cur]->w)>>1)-((splat_sprite->frame[0]->w)>>1), screen->w-splat_sprite->frame[0]->h-1 );
+	splat_object[*splats].x = int_restrict( 0, f->x+(fish_sprite->frame[0]->w*i) + ((fish_sprite->frame[fish_sprite->cur]->w)>>1)-((splat_sprite->frame[0]->w)>>1), screen->w-splat_sprite->frame[0]->w-1 );
 	splat_object[*splats].y = screen->h - splat_sprite->frame[0]->h - 1;
 	splat_object[*splats].alive = 10; // JA tweak here! frames of live of the splat
 	*splats = *splats + 1;
@@ -1809,13 +1828,16 @@ static void draw_bar(int curlevel, int diflevel, int curlives, int oldlives, int
   LOG("Entering draw_bar()\n");
 
   /* --- draw difficulty --- */
-  DrawObject(level[diflevel], 1, 1);
+  int lvl_idx = (diflevel >= 0 && diflevel < NUM_LEVELS) ? diflevel : (NUM_LEVELS - 1);
+  if (level[lvl_idx])
+    DrawObject(level[lvl_idx], 1, 1);
 
   LOG("about to draw level()\n");
 
   /* --- draw level --- */
-  DrawObject(curlev, 1 + GRAPHIC_SPACE + level[diflevel]->w, 1);
-  DrawNumbers(curlevel + 1, 1 + 2 * GRAPHIC_SPACE + level[diflevel]->w + curlev->w, 1, 0);
+  int lvl_w = level[lvl_idx] ? level[lvl_idx]->w : 0;
+  DrawObject(curlev, 1 + GRAPHIC_SPACE + lvl_w, 1);
+  DrawNumbers(curlevel + 1, 1 + 2 * GRAPHIC_SPACE + lvl_w + curlev->w, 1, 0);
 
   LOG("about to draw lives()\n");
 
@@ -1943,27 +1965,30 @@ static int tts_announcer(void *struct_address)
 		//Converting and taking the value of fishies from void address structure
 		fishies = *struct_with_data_address.address_of_fishies;
 
-		if(tts_announcer_switch == 0)
+		if (fishies < 0) fishies = 0;
+		if (fishies > MAX_FISHIES_HARD) fishies = MAX_FISHIES_HARD;
+
+		if(SDL_GetAtomicInt(&tts_announcer_switch) == 0)
 			goto end;
 		else if (!settings.tts)
 		{
-			tts_announcer_switch = 1;
+			SDL_SetAtomicInt(&tts_announcer_switch, 1);
 			SDL_Delay(100);
 			continue;
 		}
-		else if(tts_announcer_switch == 2)
+		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 2)
 		{
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"fish_left %d!",fish_left);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			tts_announcer_switch = 1;
+			SDL_SetAtomicInt(&tts_announcer_switch, 1);
 		}
-		else if(tts_announcer_switch == 3)
+		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 3)
 		{
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%d lives remaining!",curlives);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			tts_announcer_switch = 1;
+			SDL_SetAtomicInt(&tts_announcer_switch, 1);
 		}			
 		
 		
@@ -1977,7 +2002,7 @@ static int tts_announcer(void *struct_address)
 			//Adding the iter of each fish wich are alive and not can_eat
 			for(i=0,j=0;i<fishies;i++)
 			{
-				if (!fish_object[i].can_eat && fish_object[i].alive)
+				if (!fish_object[i].can_eat && fish_object[i].alive && fish_object[i].word)
 				{
 					if (j >= MAX_FISHIES_HARD) break;
 					fish_object_positions[j]  = i; 
@@ -1985,6 +2010,11 @@ static int tts_announcer(void *struct_address)
 				}
 			}
 			alive = j-1;
+			if (alive < 0)
+			{
+				SDL_Delay(100);
+				continue;
+			}
 
 			//Ordering the fish_object_positions with respect to splat time		
 			if (alive != 0)
@@ -2015,12 +2045,18 @@ static int tts_announcer(void *struct_address)
 			wchar_t combined_buffer[9000] = {0};
 			for(i=0;i<=max;i++)
 			{
-				if(tts_announcer_switch == 0)
+				if(SDL_GetAtomicInt(&tts_announcer_switch) == 0)
 					goto end;
 												
 				fish_hint(buffer, fish_object[fish_object_positions[i]].word, 0);
-				wcscat(combined_buffer, buffer);
-				wcscat(combined_buffer, L"  ");
+				{
+					size_t cur_len = wcslen(combined_buffer);
+					if (cur_len + 1 < 9000)
+						wcsncat(combined_buffer, buffer, 9000 - cur_len - 1);
+					cur_len = wcslen(combined_buffer);
+					if (cur_len + 3 < 9000)
+						wcsncat(combined_buffer, L"  ", 9000 - cur_len - 1);
+				}
 			}
 
 			
@@ -2036,7 +2072,7 @@ static int tts_announcer(void *struct_address)
 			which = -1;
 			for (i = 0; i < fishies; i++)
 			{
-				if (!fish_object[i].can_eat && fish_object[i].alive)
+				if (!fish_object[i].can_eat && fish_object[i].alive && fish_object[i].word)
 				{
 					int start = 0;
 					while (start < typed_len)
@@ -2079,7 +2115,7 @@ static int tts_announcer(void *struct_address)
 static void stop_tts_announcer()
 {
 	if (tts_announcer_thread) {
-		tts_announcer_switch = 0;
+		SDL_SetAtomicInt(&tts_announcer_switch, 0);
 		SDL_WaitThread(tts_announcer_thread, NULL);
 		tts_announcer_thread = NULL;
 	}

@@ -43,6 +43,7 @@ int fs_res_y = 0;
 static void seticon(void);
 static int load_settings_fp(FILE* fp);
 static int load_settings_filename(const char* fn);
+static int in_setup_paths = 0;
 
 /***************************
 	GraphicsInit: Initializes the graphic system
@@ -158,7 +159,7 @@ void LibInit(Uint32 lib_flags)
   LOG( "LibInit():\n-About to init SDL Library\n" );
 
   /* Initialize video: */
-  if (SDL_Init(SDL_INIT_VIDEO) < 0)
+  if (!SDL_Init(SDL_INIT_VIDEO))
   {
     fprintf(stderr, "Couldn't initialize SDL: %s\n",
     SDL_GetError());
@@ -167,7 +168,7 @@ void LibInit(Uint32 lib_flags)
   /* Initialize audio if desired: */
   if (settings.sys_sound)
   {
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
       fprintf(stderr, "Couldn't initialize SDL Sound: %s\n",
               SDL_GetError());
@@ -222,18 +223,22 @@ void LoadSettings(void)
   /* set the settings directory/file */
 
 #ifdef WIN32
-  // MDTTEMP: commented out the next line and added the line after
-  // snprintf(fn, FNLEN - 1, "userdata/settings.txt");
-  snprintf( fn, FNLEN-1, "%s/TuxType/settings.txt", getenv("APPDATA"));
+  {
+    const char *appdata = getenv("APPDATA");
+    snprintf(fn, FNLEN - 1, "%s/TuxType/settings.txt", appdata ? appdata : ".");
+  }
   LOG("WIN32 defined\n");
 #else
-  const char *xdg_dir;
-
-  xdg_dir = getenv("XDG_CONFIG_HOME");
-  if (xdg_dir != NULL)
-    snprintf(fn, FNLEN - 1, (const char*)"%s/tuxtype/settings.txt", xdg_dir);
-  else
-    snprintf(fn, FNLEN - 1, (const char*)"%s/.config/tuxtype/settings.txt", getenv("HOME"));
+  {
+    const char *xdg_dir = getenv("XDG_CONFIG_HOME");
+    if (xdg_dir != NULL)
+      snprintf(fn, FNLEN - 1, (const char*)"%s/tuxtype/settings.txt", xdg_dir);
+    else
+    {
+      const char *home = getenv("HOME");
+      snprintf(fn, FNLEN - 1, (const char*)"%s/.config/tuxtype/settings.txt", home ? home : "/tmp");
+    }
+  }
   LOG("WIN32 not defined\n");
 #endif
 
@@ -288,20 +293,28 @@ static int load_settings_fp(FILE* fp)
   }
 
   /* we load all the settings here */
-  while (!feof(fp))
   {
-    if (EOF == fscanf(fp, "%[^=]=%[^\n]\n", setting, value))
-      break;
-
-    /* Strip trailing \r, \n, and whitespace from setting and value */
+    char line[FNLEN * 2 + 16];
+    while (fgets(line, sizeof(line), fp) != NULL)
     {
-      size_t slen = strlen(setting);
-      while (slen > 0 && (setting[slen - 1] == '\r' || setting[slen - 1] == '\n' || isspace((unsigned char)setting[slen - 1])))
-        setting[--slen] = '\0';
-      size_t vlen = strlen(value);
-      while (vlen > 0 && (value[vlen - 1] == '\r' || value[vlen - 1] == '\n' || isspace((unsigned char)value[vlen - 1])))
-        value[--vlen] = '\0';
-    }
+      char *eq = strchr(line, '=');
+      if (!eq)
+        continue;
+      *eq = '\0';
+      snprintf(setting, FNLEN, "%s", line);
+      snprintf(value, FNLEN, "%s", eq + 1);
+
+      /* Strip trailing \r, \n, and whitespace from setting and value */
+      {
+        size_t slen = strlen(setting);
+        while (slen > 0 && (setting[slen - 1] == '\r' || setting[slen - 1] == '\n' || isspace((unsigned char)setting[slen - 1])))
+          setting[--slen] = '\0';
+        size_t vlen = strlen(value);
+        while (vlen > 0 && (value[vlen - 1] == '\r' || value[vlen - 1] == '\n' || isspace((unsigned char)value[vlen - 1])))
+          value[--vlen] = '\0';
+      }
+      if (setting[0] == '\0')
+        continue;
 
     DEBUGCODE {fprintf(stderr, "%s = %s", setting, value );}
       //For now we are not reading or saving the language selection: 
@@ -310,8 +323,10 @@ static int load_settings_fp(FILE* fp)
     {
       DEBUGCODE {fprintf(stderr, "LoadSettings: Setting language to %s\n", value);}
       strncpy(settings.lang, value, FNLEN - 1);
+      settings.lang[FNLEN - 1] = '\0';
       setting_found = 1;
-      SetupPaths(value); /* Does this really belong here? */ 
+      if (!in_setup_paths)
+        SetupPaths(value); /* Guard against self-referencing theme settings.txt */
     }
     else if (strncmp( setting, "o_lives", FNLEN ) == 0 )
     {
@@ -408,6 +423,7 @@ static int load_settings_fp(FILE* fp)
     else
       DEBUGCODE {fprintf(stderr, "load_settings_fp(): unrecognized string: %s\n", value);}
 
+    }
   }
   if (setting_found)
     return 1;
@@ -547,14 +563,16 @@ int SetupPaths(const char* theme_dir)
       strncpy(settings.theme_locale_name, DEFAULT_LOCALE, FNLEN);
       
       /* Load fontname or any other theme-specific settings: */
-      sprintf(theme_settings_path, "%s/settings.txt", full_theme_path);
+      snprintf(theme_settings_path, sizeof(theme_settings_path), "%s/settings.txt", full_theme_path);
 
       DEBUGCODE
       {
         fprintf(stderr, "theme_settings_path is: %s\n", theme_settings_path);
       }
 
+      in_setup_paths = 1;
       load_settings_filename(theme_settings_path);
+      in_setup_paths = 0;
     }
     else /* Theme not found! */
     {
@@ -625,15 +643,21 @@ int SetupPaths(const char* theme_dir)
   /* $XDG_CONFIG_HOME/tuxtype for POSIX systems or Documents and Settings/user/Application */
   /* Data for windows systems                                                              */
   #ifdef WIN32
-    snprintf( fn, FNLEN-1, (const char*)"%s/TuxType", getenv("APPDATA") );
+    {
+      const char *appdata = getenv("APPDATA");
+      snprintf(fn, FNLEN - 1, (const char*)"%s/TuxType", appdata ? appdata : ".");
+    }
   #else
-    const char *xdg_dir;
-
-    xdg_dir = getenv("XDG_CONFIG_HOME");
-    if (xdg_dir != NULL)
-      snprintf(fn, FNLEN - 1, (const char*)"%s/tuxtype", xdg_dir);
-    else
-      snprintf(fn, FNLEN - 1, (const char*)"%s/.config/tuxtype", getenv("HOME"));
+    {
+      const char *xdg_dir = getenv("XDG_CONFIG_HOME");
+      if (xdg_dir != NULL)
+        snprintf(fn, FNLEN - 1, (const char*)"%s/tuxtype", xdg_dir);
+      else
+      {
+        const char *home = getenv("HOME");
+        snprintf(fn, FNLEN - 1, (const char*)"%s/.config/tuxtype", home ? home : "/tmp");
+      }
+    }
   #endif
 
   if (CheckFile(fn))

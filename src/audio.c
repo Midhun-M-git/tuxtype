@@ -46,6 +46,8 @@ void PlaySound(Mix_Chunk* snd)
 void playsound(int snd)
 {
 #ifndef NOSOUND
+	if (snd < 0 || snd >= NUM_SOUNDS || !sounds[snd])
+		return;
 	T4K_PlaySound(sounds[snd]);
 #endif
 }

@@ -170,7 +170,7 @@ void TitleScreen(void)
 		settings.menu_music = 1;
 	}
 
-    fprintf(stderr,DATA_PREFIX);
+    fprintf(stderr, "%s", DATA_PREFIX);
     
     
     load_image_data();
@@ -283,15 +283,18 @@ void TitleScreen(void)
 
         for(i = 0; i < ANIM_FRAMES; i++)
         {
+            SDL_Surface* bkg = current_bkg();
+            if (!bkg)
+                break;
             /* Draw the entire background, over a black screen if necessary */
-            if(current_bkg()->w != T4K_GetScreen()->w || current_bkg()->h != T4K_GetScreen()->h)
+            if(bkg->w != T4K_GetScreen()->w || bkg->h != T4K_GetScreen()->h)
             {
                 SDL_Rect clip_r;
                 SDL_GetSurfaceClipRect(T4K_GetScreen(), &clip_r);
                 SDL_FillRect(T4K_GetScreen(), &clip_r, 0);
             }
 
-            SDL_BlitSurface(current_bkg(), NULL, T4K_GetScreen(), &bkg_rect);
+            SDL_BlitSurface(bkg, NULL, T4K_GetScreen(), &bkg_rect);
 
             /* calculate shifts */
             tux_pix_skip = (tux_anim.y - tux_rect.y) / (ANIM_FRAMES - i);
@@ -365,7 +368,7 @@ int RenderTitleScreen(void)
         DEBUGMSG(debug_titlescreen, "Re-rendering titlescreen items.\n");
 
         /* we keep two backgrounds to make screen mode switch faster */
-        if(current_bkg()->w != T4K_GetScreen()->w || current_bkg()->h != T4K_GetScreen()->h)
+        if(!current_bkg() || current_bkg()->w != T4K_GetScreen()->w || current_bkg()->h != T4K_GetScreen()->h)
         {
             new_bkg = T4K_LoadBkgd(bkg_path, T4K_GetScreen()->w, T4K_GetScreen()->h);
             if(new_bkg == NULL)
@@ -386,6 +389,11 @@ int RenderTitleScreen(void)
 
         /* Tux in lower left corner of the screen */
         T4K_SetRect(&tux_rect, tux_pos);
+        if (Tux)
+        {
+            T4K_FreeSprite(Tux);
+            Tux = NULL;
+        }
         Tux = T4K_LoadSpriteOfBoundingBox(tux_path, IMG_ALPHA, tux_rect.w, tux_rect.h);
         if(Tux && Tux->frame[0])
         {
@@ -402,6 +410,11 @@ int RenderTitleScreen(void)
 
         /* "Tux, of math command" title in upper right corner */
         T4K_SetRect(&title_rect, title_pos);
+        if (title)
+        {
+            SDL_FreeSurface(title);
+            title = NULL;
+        }
         title = T4K_LoadImageOfBoundingBox(title_path, IMG_ALPHA, title_rect.w, title_rect.h);
         if(title)
         {
@@ -417,6 +430,11 @@ int RenderTitleScreen(void)
         }
 
         /* easter egg */
+        if (egg)
+        {
+            SDL_FreeSurface(egg);
+            egg = NULL;
+        }
 #ifdef HAVE_RSVG
         egg = T4K_LoadImage(egg_path, IMG_ALPHA | IMG_NOT_REQUIRED);
 #else
@@ -638,7 +656,7 @@ void ShowMessageWrap( int font_size, const char* str )
 
     SDL_Rect loc;
     SDL_Rect srcleft,srcright;
-    SDL_Rect rleft,rright;
+    SDL_Rect rleft = {0, 0, 0, 0}, rright = {0, 0, 0, 0};
     SDL_Rect rtext;
 
     SDL_Event event;
@@ -723,8 +741,11 @@ void ShowMessageWrap( int font_size, const char* str )
             }
 
             /* page arrows */
-            SDL_BlitSurface(arrow, &srcleft, screen, &rleft);
-            SDL_BlitSurface(arrow, &srcright, screen, &rright);
+            if (arrow)
+            {
+                SDL_BlitSurface(arrow, &srcleft, screen, &rleft);
+                SDL_BlitSurface(arrow, &srcright, screen, &rright);
+            }
         }
 
         //rtext.x = loc.x + 10;
@@ -755,7 +776,9 @@ void ShowMessageWrap( int font_size, const char* str )
                 {
                     case SDL_EVENT_QUIT:
                         {
-                            //cleanup();
+                            finished = 1;
+                            inprogress = 0;
+                            break;
                         }
                     case SDL_EVENT_MOUSE_BUTTON_DOWN:
                         {
@@ -790,6 +813,7 @@ void ShowMessageWrap( int font_size, const char* str )
                                 finished = 1;
                                 inprogress = 0;  
                             }
+                            break;
                         }
                     case SDL_EVENT_KEY_DOWN:
                         {
@@ -813,14 +837,17 @@ void ShowMessageWrap( int font_size, const char* str )
                                     {
                                         finished = 1;
                                         inprogress = 0;
+                                        break;
                                     }
                                 default:
                                     {
                                         finished = 1;
                                         inprogress = 0; 
                                         playsound(SND_TOCK);
+                                        break;
                                     }
                             }
+                            break;
                         } 
                 }
                 /* Don't eat all CPU: */
@@ -906,7 +933,8 @@ void ShowMessage(int font_size, const char* str1, const char* str2,
             {
                 case SDL_EVENT_QUIT:
                     {
-                        //cleanup();
+                        finished = 1;
+                        break;
                     }
 
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -916,8 +944,8 @@ void ShowMessage(int font_size, const char* str1, const char* str2,
                         {
                             finished = 1;
                             playsound(SND_TOCK);
-                            break;
                         }
+                        break;
                     }
                 case SDL_EVENT_KEY_DOWN:
                     {
@@ -934,6 +962,7 @@ void ShowMessage(int font_size, const char* str1, const char* str2,
                             finished = 1;
                             playsound(SND_TOCK);
                         }
+                        break;
                     }
             }
         }
@@ -1185,6 +1214,9 @@ void add_rect(SDL_Rect* src, SDL_Rect* dst) {
         return;
     }
 
+    if (numupdates >= MAX_UPDATES)
+        return;
+
     update = &blits[numupdates++];
 
     update->srcrect->x = src->x;
@@ -1200,7 +1232,7 @@ void add_rect(SDL_Rect* src, SDL_Rect* dst) {
 
 int handle_easter_egg(const SDL_Event* evt)
 {
-    static int eggtimer = 0;
+    static Uint64 eggtimer = 0;
     int tuxframe;
 
     // Avoid segfaults if needed images not available:

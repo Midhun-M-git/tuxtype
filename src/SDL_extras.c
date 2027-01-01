@@ -190,8 +190,10 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
     return;
 
   bytes_per_pix = SDL_BYTESPERPIXEL(s->format);
-  if (bytes_per_pix != 4)
+  if (bytes_per_pix != 4) {
+    SDL_UnlockSurface(s);
     return;
+  }
 
   /* radius cannot be more than half of width or height: */
   if (radius > (s->w) / 2)
@@ -205,7 +207,7 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
   /* Now round off corners: */
   /* upper left:            */
   for (y = 0; y < radius; y++) {
-    p = (Uint32 *)(s->pixels + (y * s->pitch));
+    p = (Uint32 *)((Uint8 *)s->pixels + (y * s->pitch));
     x_dist = radius;
     y_dist = radius - y;
 
@@ -220,7 +222,7 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
   /* upper right:            */
   for (y = 0; y < radius; y++) {
     /* start at end of top row: */
-    p = (Uint32 *)(s->pixels + ((y + 1) * s->pitch) - bytes_per_pix);
+    p = (Uint32 *)((Uint8 *)s->pixels + ((y + 1) * s->pitch) - bytes_per_pix);
 
     x_dist = radius;
     y_dist = radius - y;
@@ -236,7 +238,7 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
   /* bottom left:            */
   for (y = (s->h - 1); y > (s->h - radius); y--) {
     /* start at beginning of bottom row */
-    p = (Uint32 *)(s->pixels + (y * s->pitch));
+    p = (Uint32 *)((Uint8 *)s->pixels + (y * s->pitch));
     x_dist = radius;
     y_dist = y - (s->h - radius);
 
@@ -251,7 +253,7 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
   /* bottom right:            */
   for (y = (s->h - 1); y > (s->h - radius); y--) {
     /* start at end of bottom row */
-    p = (Uint32 *)(s->pixels + ((y + 1) * s->pitch) - bytes_per_pix);
+    p = (Uint32 *)((Uint8 *)s->pixels + ((y + 1) * s->pitch) - bytes_per_pix);
     x_dist = radius;
     y_dist = y - (s->h - radius);
 
@@ -1026,7 +1028,7 @@ int EraseSprite(sprite *img, int x, int y) {
 
   LOG("Entering EraseSprite()\n");
 
-  if (!img || img->cur < 0 || img->cur > MAX_SPRITE_FRAMES ||
+  if (!img || img->cur < 0 || img->cur >= MAX_SPRITE_FRAMES ||
       !img->frame[img->cur]) {
     fprintf(stderr, "EraseSprite() - invalid 'img' arg!\n");
     LOG("Leaving EraseSprite()\n");
@@ -1065,6 +1067,8 @@ int EraseObject(SDL_Surface *surf, int x, int y) {
   }
 
   update->src = CurrentBkgd();
+  if (!update->src)
+    return 0;
 
   /* take dimentsions from src surface: */
   update->srcrect->x = x;
@@ -1312,6 +1316,11 @@ SDL_Surface *BlackOutline_w(const wchar_t *t, int font_size, const SDL_Color *c,
     fprintf(stderr, "BlackOutline_w(): empty string, returning\n");
     return NULL;
   }
+
+  if (length < 0)
+    return NULL;
+  if (length >= (int)(sizeof(wchar_tmp) / sizeof(wchar_tmp[0])))
+    length = (int)(sizeof(wchar_tmp) / sizeof(wchar_tmp[0])) - 1;
 
   wcsncpy(wchar_tmp, t, length);
   wchar_tmp[length] = '\0';
@@ -1618,6 +1627,8 @@ static TTF_Font *load_font(const char *font_name, int font_size) {
   }
 }
 
+#endif
+
 /* Replicates legacy SDL_mixer semantics (negative volume = query current value
    without changing it) on top of SDL3_mixer's float-gain API. Channel argument
    is ignored since volume is currently a single global control (see earlier
@@ -1636,5 +1647,3 @@ int Mix_Volume(int channel, int vol) {
   T4K_AudioSetGlobalVolume(vol / 128.0f);
   return vol;
 }
-
-#endif

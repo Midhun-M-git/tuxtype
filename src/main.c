@@ -172,7 +172,12 @@ int main(int argc, char *argv[])
 
       if (  (strcmp(argv[i], "-t") == 0)
          || (strcmp(argv[i], "--theme") == 0))
-        SetupPaths(argv[++i]);
+      {
+        if (i + 1 < argc)
+          SetupPaths(argv[++i]);
+        else
+          fprintf(stderr, "Warning: %s requires a theme name argument.\n", argv[i]);
+      }
     }
   }
 

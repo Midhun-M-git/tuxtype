@@ -108,7 +108,7 @@ void LoadLang(void)
     my_setenv("LANGUAGE", "en");
     my_setenv("LC_ALL", "C");
     my_setenv("LANG", "C");
-    strncpy(tts_language, "en", sizeof(tts_language));
+    snprintf(tts_language, sizeof(tts_language), "en");
   }
   else
   {
@@ -120,7 +120,7 @@ void LoadLang(void)
     my_setenv("LANGUAGE", lang_chain);
     my_setenv("LC_ALL", settings.theme_locale_name);
     my_setenv("LANG", settings.theme_locale_name);
-    strncpy(tts_language, lang_code, sizeof(tts_language));
+    snprintf(tts_language, sizeof(tts_language), "%s", lang_code);
   }
 
   s1 = setlocale(LC_ALL, settings.use_english ? "C" : settings.theme_locale_name);
@@ -226,6 +226,13 @@ SDL_Surface* LoadSVGOfDimensions(char* filename, int width, int height)
     fprintf(stderr, "SVG is %d x %d\n", dimensions.width, dimensions.height);
   }
 
+  if (dimensions.width <= 0 || dimensions.height <= 0)
+  {
+    g_object_unref(file_handle);
+    rsvg_term();
+    return NULL;
+  }
+
   if(width <= 0 || height <= 0)
   {
     width = dimensions.width;
@@ -250,17 +257,37 @@ SDL_Surface* LoadSVGOfDimensions(char* filename, int width, int height)
 
   dest = SDL_CreateRGBSurface(0,
         width, height, bpp, Rmask, Gmask, Bmask, Amask);
+  if (!dest)
+  {
+    g_object_unref(file_handle);
+    rsvg_term();
+    return NULL;
+  }
 
   SDL_LockSurface(dest);
   temp_surf = cairo_image_surface_create_for_data(dest->pixels,
         CAIRO_FORMAT_ARGB32, dest->w, dest->h, dest->pitch);
+  if (!temp_surf || cairo_surface_status(temp_surf) != CAIRO_STATUS_SUCCESS)
+  {
+    SDL_UnlockSurface(dest);
+    SDL_FreeSurface(dest);
+    if (temp_surf)
+      cairo_surface_destroy(temp_surf);
+    g_object_unref(file_handle);
+    rsvg_term();
+    return NULL;
+  }
 
   context = cairo_create(temp_surf);
-  if(cairo_status(context) != CAIRO_STATUS_SUCCESS)
+  if(!context || cairo_status(context) != CAIRO_STATUS_SUCCESS)
   {
     DEBUGCODE{
       fprintf(stderr, "LoadSVGOfDimensions(): error rendering SVG from %s\n", filename);
     }
+    SDL_UnlockSurface(dest);
+    SDL_FreeSurface(dest);
+    if (context)
+      cairo_destroy(context);
     g_object_unref(file_handle);
     cairo_surface_destroy(temp_surf);
     rsvg_term();
@@ -304,11 +331,11 @@ SDL_Surface* LoadImageFromFile(char *datafile)
 
   /* change extension into .svg */
   char* dotpos = strrchr(datafile, '.');
-  if (dotpos) //will be NULL if '.' not found:
+  if (dotpos && (size_t)(dotpos - datafile) < sizeof(svgfn) - 5) //will be NULL if '.' not found:
   {
-    strncpy(svgfn, datafile, dotpos - datafile);
-    svgfn[dotpos - datafile] = '\0';
-    strcat(svgfn, ".svg");
+    size_t prefix_len = (size_t)(dotpos - datafile);
+    memcpy(svgfn, datafile, prefix_len);
+    memcpy(svgfn + prefix_len, ".svg", 5);
 
     /* try to load an SVG equivalent */
     tmp_pic = LoadSVGOfDimensions(svgfn, 0, 0);
@@ -333,7 +360,7 @@ SDL_Surface* LoadImage(const char* datafile, int mode)
   /* Look for image under theme path if desired: */
   if (!settings.use_english && !(mode & IMG_NO_THEME))
   {
-    sprintf(fn, "%s/images/%s", settings.theme_data_path, datafile);
+    snprintf(fn, sizeof(fn), "%s/images/%s", settings.theme_data_path, datafile);
 
     tmp_pic = LoadImageFromFile(fn);
     if (tmp_pic != NULL)
@@ -345,7 +372,7 @@ SDL_Surface* LoadImage(const char* datafile, int mode)
   /* If we don't have a valid image yet, try the default path: */
   if (!tmp_pic)
   {
-    sprintf(fn, "%s/images/%s", settings.default_data_path, datafile);
+    snprintf(fn, sizeof(fn), "%s/images/%s", settings.default_data_path, datafile);
 
     tmp_pic = LoadImageFromFile(fn);
     if (tmp_pic != NULL)
@@ -385,10 +412,12 @@ SDL_Surface* LoadImage(const char* datafile, int mode)
 
     case IMG_COLORKEY:
     {
-      SDL_LockSurface(tmp_pic);
+      bool locked = SDL_LockSurface(tmp_pic);
       SDL_SetColorKey(tmp_pic,
                       (SDL_SRCCOLORKEY | SDL_RLEACCEL),
                       SDL_MapSurfaceRGB(tmp_pic, 255, 255, 0));
+      if (locked)
+        SDL_UnlockSurface(tmp_pic);
       final_pic = SDL_DisplayFormat(tmp_pic);
       SDL_FreeSurface(tmp_pic);
       break;
@@ -423,6 +452,8 @@ int LoadBothBkgds(const char* datafile)
   LOG("Entering LoadBothBkgds()\n");
 
   orig = LoadImage(datafile, IMG_REGULAR);
+  if (!orig)
+    return 0;
 
   DEBUGCODE
   {
@@ -473,13 +504,13 @@ SDL_Surface* CurrentBkgd(void)
 
 void FreeBothBkgds(void)
 {
+  if (fullscr_bkgd && fullscr_bkgd != win_bkgd)
+    SDL_FreeSurface(fullscr_bkgd);
+  fullscr_bkgd = NULL;
+
   if (win_bkgd)
     SDL_FreeSurface(win_bkgd);
   win_bkgd = NULL;
-
-  if (fullscr_bkgd)
-    SDL_FreeSurface(fullscr_bkgd);
-  fullscr_bkgd = NULL;
 }
 
 

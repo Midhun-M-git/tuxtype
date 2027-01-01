@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 #include "menu.h"
 #include "braille.h"
+#include "typing_input.h"
 #include "titlescreen.h"
 #include "funcs.h"
 #include "editor.h"
@@ -229,9 +230,6 @@ void LoadMenus(void)
 /* run main menu. If this function ends it means that tuxmath is going to quit */
 void RunMainMenu(void)
 {
-    int i;
-    //  char* lltitle = "Lesson List"; //lesson list menu title
-    char* icon_names[num_lessons];
 
 
     /* lessons menu */
@@ -264,9 +262,8 @@ static int chooseWordlist(void)
   int old_loc = 1;
   int lists = 0;
   int i;
-  int result = 0;;
   char wordPath[FNLEN];
-  char wordlistFile[MAX_WORD_LISTS][200];
+  char wordlistFile[MAX_WORD_LISTS][FNLEN * 2 + 2];
   char wordlistName[MAX_WORD_LISTS][200];
 
   DIR* wordsDir = NULL;
@@ -281,8 +278,8 @@ static int chooseWordlist(void)
   {
     if (!settings.use_english)  /* Using theme: */
     {
-      sprintf(wordPath,"%s/words", settings.theme_data_path);
-      if (!CheckFile(wordPath))
+      snprintf(wordPath, sizeof(wordPath), "%s/words", settings.theme_data_path);
+      if (CheckFile(wordPath) != 2)
       {
         fprintf(stderr, "chooseWordList() - theme contains no wordlist dir \n");
         return 0;
@@ -290,8 +287,8 @@ static int chooseWordlist(void)
     }
     else  /* No user settings or theme selected - using English: */
     {
-      sprintf(wordPath,"%s/words", settings.default_data_path);
-      if (!CheckFile(wordPath))
+      snprintf(wordPath, sizeof(wordPath), "%s/words", settings.default_data_path);
+      if (CheckFile(wordPath) != 2)
       {
         fprintf(stderr, "chooseWordList() - data path contains no wordlist dir \n");
         return 0;
@@ -308,9 +305,16 @@ static int chooseWordlist(void)
   /* FIXME looks like a place for scandir() - or our own w32_scandir() */
   /* FIXME we also have this block of code repeated three times - DSB  */
   /* create a list of all the .txt files */
-  wordsDir = opendir( wordPath );	
+  wordsDir = opendir( wordPath );
+  if (!wordsDir)
+  {
+    fprintf(stderr, "chooseWordList() - failed to open '%s'\n", wordPath);
+    return 0;
+  }
   do
   {
+    if (lists >= MAX_WORD_LISTS)
+      break;
     wordsFile = readdir(wordsDir);
     if (!wordsFile)
       break; /* Loop continues until break occurs */
@@ -324,28 +328,27 @@ static int chooseWordlist(void)
     if (strcmp(&wordsFile->d_name[strlen(wordsFile->d_name) -4 ],".txt"))
       continue;
 
-    sprintf(wordlistFile[lists], "%s/%s", wordPath, wordsFile->d_name);
+    snprintf(wordlistFile[lists], sizeof(wordlistFile[lists]), "%s/%s", wordPath, wordsFile->d_name);
 
     /* load the name for the wordlist from the file ... (1st line) */
     tempFile = fopen( wordlistFile[lists], "r" );
     if (!tempFile)
       continue;
 
-    result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
-    if (result == EOF)
+    if (!fgets(wordlistName[lists], sizeof(wordlistName[lists]), tempFile))
     {
       fclose(tempFile);
       tempFile = NULL;
       continue;
     }
+    fclose(tempFile);
+    tempFile = NULL;
 
-    /* check to see if it has a \r at the end of it (dos format!) */
-    if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
-      wordlistName[lists][strlen(wordlistName[lists]) - 1] = '\0';
+    TuxInput_StripTrailingCRLF(wordlistName[lists]);
+    if (wordlistName[lists][0] == '\0')
+      continue;
 
     lists++;
-
-    fclose(tempFile);
   } while (1); /* Loop continues until break occurs */
   closedir(wordsDir);	
 
@@ -356,9 +359,9 @@ static int chooseWordlist(void)
   /* re-scanning the bundled English word lists as "custom" lists when  */
   /* VAR_PREFIX falls back to DATA_PREFIX (e.g. on Windows).            */
 
-  sprintf(wordPath,"%s/words", settings.var_data_path);
+  snprintf(wordPath, sizeof(wordPath), "%s/words", settings.var_data_path);
   if (strncmp(settings.var_data_path, settings.default_data_path, FNLEN) == 0
-   || !CheckFile(wordPath))
+   || CheckFile(wordPath) != 2)
   {
     //DEBUGMSG { fprintf(stderr, "chooseWordList() -  path \"%s\" not found\n", wordPath); }
   }
@@ -371,52 +374,56 @@ static int chooseWordlist(void)
 
     /* FIXME looks like a place for scandir() - or our own w32_scandir() */
     /* create a list of all the .txt files */
-    wordsDir = opendir( wordPath );	
-    do
+    wordsDir = opendir( wordPath );
+    if (wordsDir)
     {
-      wordsFile = readdir(wordsDir);
-      if (!wordsFile)
-        break; /* Loop continues until break occurs */
-
-      //DEBUGMSG { fprintf(stderr, "wordsFile name is: %s\n", wordsFile->d_name); }
-
-      /* must have at least .txt at the end */
-      if (strlen(wordsFile->d_name) < 5)
-        continue;
-
-      if (strcmp(&wordsFile->d_name[strlen(wordsFile->d_name) -4 ],".txt"))
-        continue;
-
-      sprintf(wordlistFile[lists], "%s/%s", wordPath, wordsFile->d_name);
-
-      /* load the name for the wordlist from the file ... (1st line) */
-      tempFile = fopen( wordlistFile[lists], "r" );
-      if (!tempFile)
-        continue;
-
-      result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
-      if (result == EOF)
+      do
       {
+        if (lists >= MAX_WORD_LISTS)
+          break;
+        wordsFile = readdir(wordsDir);
+        if (!wordsFile)
+          break; /* Loop continues until break occurs */
+
+        //DEBUGMSG { fprintf(stderr, "wordsFile name is: %s\n", wordsFile->d_name); }
+
+        /* must have at least .txt at the end */
+        if (strlen(wordsFile->d_name) < 5)
+          continue;
+
+        if (strcmp(&wordsFile->d_name[strlen(wordsFile->d_name) -4 ],".txt"))
+          continue;
+
+        snprintf(wordlistFile[lists], sizeof(wordlistFile[lists]), "%s/%s", wordPath, wordsFile->d_name);
+
+        /* load the name for the wordlist from the file ... (1st line) */
+        tempFile = fopen( wordlistFile[lists], "r" );
+        if (!tempFile)
+          continue;
+
+        if (!fgets(wordlistName[lists], sizeof(wordlistName[lists]), tempFile))
+        {
+          fclose(tempFile);
+          tempFile = NULL;
+          continue;
+        }
         fclose(tempFile);
         tempFile = NULL;
-        continue;
-      }
 
-      /* check to see if it has a \r at the end of it (dos format!) */
-      if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
-        wordlistName[lists][strlen(wordlistName[lists]) - 1] = '\0';
+        TuxInput_StripTrailingCRLF(wordlistName[lists]);
+        if (wordlistName[lists][0] == '\0')
+          continue;
 
-      lists++;
-
-      fclose(tempFile);
-    } while (1); /* Loop continues until break occurs */
-    closedir(wordsDir);
+        lists++;
+      } while (1); /* Loop continues until break occurs */
+      closedir(wordsDir);
+    }
   }
   
   /* Now add any lists in the user's personal settings path: ------------ */
 
-  sprintf(wordPath,"%s/words", settings.user_settings_path);
-  if (!CheckFile(wordPath))
+  snprintf(wordPath, sizeof(wordPath), "%s/words", settings.user_settings_path);
+  if (CheckFile(wordPath) != 2)
   {
     //DEBUGMSG { fprintf(stderr, "chooseWordList() -  path \"%s\" not found\n", wordPath); }
   }
@@ -429,46 +436,50 @@ static int chooseWordlist(void)
 
     /* FIXME looks like a place for scandir() - or our own w32_scandir() */
     /* create a list of all the .txt files */
-    wordsDir = opendir( wordPath );	
-    do
+    wordsDir = opendir( wordPath );
+    if (wordsDir)
     {
-      wordsFile = readdir(wordsDir);
-      if (!wordsFile)
-        break; /* Loop continues until break occurs */
-
-      //DEBUGMSG { fprintf(stderr, "wordsFile name is: %s\n", wordsFile->d_name); }
-
-      /* must have at least .txt at the end */
-      if (strlen(wordsFile->d_name) < 5)
-        continue;
-
-      if (strcmp(&wordsFile->d_name[strlen(wordsFile->d_name) -4 ],".txt"))
-        continue;
-
-      sprintf(wordlistFile[lists], "%s/%s", wordPath, wordsFile->d_name);
-
-      /* load the name for the wordlist from the file ... (1st line) */
-      tempFile = fopen( wordlistFile[lists], "r" );
-      if (!tempFile)
-        continue;
-
-      result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
-      if (result == EOF)
+      do
       {
+        if (lists >= MAX_WORD_LISTS)
+          break;
+        wordsFile = readdir(wordsDir);
+        if (!wordsFile)
+          break; /* Loop continues until break occurs */
+
+        //DEBUGMSG { fprintf(stderr, "wordsFile name is: %s\n", wordsFile->d_name); }
+
+        /* must have at least .txt at the end */
+        if (strlen(wordsFile->d_name) < 5)
+          continue;
+
+        if (strcmp(&wordsFile->d_name[strlen(wordsFile->d_name) -4 ],".txt"))
+          continue;
+
+        snprintf(wordlistFile[lists], sizeof(wordlistFile[lists]), "%s/%s", wordPath, wordsFile->d_name);
+
+        /* load the name for the wordlist from the file ... (1st line) */
+        tempFile = fopen( wordlistFile[lists], "r" );
+        if (!tempFile)
+          continue;
+
+        if (!fgets(wordlistName[lists], sizeof(wordlistName[lists]), tempFile))
+        {
+          fclose(tempFile);
+          tempFile = NULL;
+          continue;
+        }
         fclose(tempFile);
         tempFile = NULL;
-        continue;
-      }
 
-      /* check to see if it has a \r at the end of it (dos format!) */
-      if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
-        wordlistName[lists][strlen(wordlistName[lists]) - 1] = '\0';
+        TuxInput_StripTrailingCRLF(wordlistName[lists]);
+        if (wordlistName[lists][0] == '\0')
+          continue;
 
-      lists++;
-
-      fclose(tempFile);
-    } while (1); /* Loop continues until break occurs */
-    closedir(wordsDir);
+        lists++;
+      } while (1); /* Loop continues until break occurs */
+      closedir(wordsDir);
+    }
   }
 
   //DEBUGMSG { fprintf(stderr, "Found %d .txt file(s) in words dir\n", lists); }

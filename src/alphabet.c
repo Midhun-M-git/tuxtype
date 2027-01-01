@@ -212,7 +212,7 @@ int LoadKeyboard(void)
       }
       else
       {
-        if(wcslen(wide_str) == 1)
+        if(wcslen(wide_str) == 1 && k < MAX_UNICODES)
         {
           if(!settings.use_english)
           {
@@ -336,10 +336,10 @@ int GetIndex(wchar_t uni_char)
 
 void GetKeyPos(int index, char* buf)
 {
-  if (index < 0 || index > MAX_UNICODES)
+  if (index < 0 || index >= MAX_UNICODES)
   {
     fprintf(stderr, "GetKeyPos() - invalid argument 'index' = %d\n", index); 
-    buf = "";
+    if (buf) buf[0] = '\0';
     return;
   }
   sprintf(buf,"keyboard/keyboard_%s.png", keyboard_list[index].keyname);	
@@ -348,10 +348,10 @@ void GetKeyPos(int index, char* buf)
 
 void GetWrongKeyPos(int index, char *buf)
 {
-  if (index < 0 || index > MAX_UNICODES)
+  if (index < 0 || index >= MAX_UNICODES)
   {
     fprintf(stderr, "GetWrongKeyPos() - invalid argument 'index' = %d\n", index); 
-    buf = "";
+    if (buf) buf[0] = '\0';
     return;
   }
   sprintf(buf,"keyboard/keyboardN_%s.png", keyboard_list[index].keyname);
@@ -360,10 +360,10 @@ void GetWrongKeyPos(int index, char *buf)
 
 void GetKeyShift(int index, char* buf)
 {
-   if (index < 0 || index > MAX_UNICODES)
+   if (index < 0 || index >= MAX_UNICODES)
   {
     fprintf(stderr, "GetKeyShift() - invalid argument 'index' = %d\n", index); 
-    buf = "";
+    if (buf) buf[0] = '\0';
     return;
   }
 
@@ -471,6 +471,9 @@ wchar_t GetRandLetter(void)
     return -1;
   }
 
+  if (num_chars_used == 1)
+    return char_glyphs[0].unicode_value;
+
   do
   {
     i = rand() % num_chars_used;
@@ -517,7 +520,7 @@ wchar_t* GetWord(void)
   /* Safety/sanity checks: */
   /* Count list to make sure num_words is correct: */
   num_words = 0;
-  while (word_list[num_words][0] != '\0')
+  while (num_words < MAX_NUM_WORDS && word_list[num_words][0] != '\0')
   {
     num_words++;
   }
@@ -655,12 +658,21 @@ int GenerateWordList(const char* wordFn)
       fprintf(stderr, "Adding word: %ls\n", temp_wide_word);
     }
 
-    wcsncpy(word_list[num_words], temp_wide_word, strlen(temp_word) + 1);
+    if (length > MAX_WORD_SIZE)
+    {
+      fprintf(stderr, "Word '%s' not added - exceeds %d characters\n",
+              temp_word, MAX_WORD_SIZE);
+      continue;
+    }
+
+    wcsncpy(word_list[num_words], temp_wide_word, MAX_WORD_SIZE);
+    word_list[num_words][MAX_WORD_SIZE] = L'\0';
     num_words++;
   }
         
   /* Make sure list is terminated with null character */
-  word_list[num_words][0] = '\0';
+  if (num_words < MAX_NUM_WORDS)
+    word_list[num_words][0] = '\0';
 
   DOUT(num_words);
 
@@ -745,12 +757,12 @@ SDL_Surface* GetWhiteGlyph(wchar_t t)
   int i;
 
   for (i = 0;
-       (char_glyphs[i].unicode_value != t) && (i <= num_chars_used);
+       (i < num_chars_used) && (char_glyphs[i].unicode_value != t);
        i++)
   {}
 
   /* Now return appropriate pointer: */
-  if (i > num_chars_used)
+  if (i >= num_chars_used)
   {
     /* Didn't find character: */
     fprintf(stderr, "Could not find glyph for Unicode char '%C', value = %d\n", t, t);
@@ -768,12 +780,12 @@ SDL_Surface* GetRedGlyph(wchar_t t)
   int i;
 
   for (i = 0;
-       char_glyphs[i].unicode_value != t && i <= num_chars_used;
+       (i < num_chars_used) && (char_glyphs[i].unicode_value != t);
        i++)
   {}
 
   /* Now return appropriate pointer: */
-  if (i > num_chars_used)
+  if (i >= num_chars_used)
   {
     /* Didn't find character: */
     fprintf(stderr, "Could not find glyph for unicode character %lc\n", t);
@@ -1478,10 +1490,13 @@ void GenCharListFromString(const char* UTF8_str)
   int i = 0;
   wchar_t wchar_buf[MAX_UNICODES];
 
+  if (!UTF8_str)
+    return;
+
   ConvertFromUTF8(wchar_buf, UTF8_str, MAX_UNICODES);
 
   /* FNLEN is max length of phrase (I think) */
-  while (wchar_buf[i] != '\0' && i < FNLEN) 
+  while (i < MAX_UNICODES && i < FNLEN && wchar_buf[i] != '\0')
   {
     add_char(wchar_buf[i]);
     i++;
