@@ -36,6 +36,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <ctype.h>
 #include "editor.h"
 #include "typing_input.h"
+#ifndef WIN32
+#include <sys/stat.h>
+#endif
 
 static void get_editor_words_dir(char *wordsDir, size_t size)
 {
@@ -58,7 +61,13 @@ static void get_editor_words_dir(char *wordsDir, size_t size)
     }
   }
 
+  /* Create the user's writable words directory on first use so the editor opens cleanly. */
   snprintf(wordsDir, size, "%s/words", settings.user_settings_path);
+#ifdef WIN32
+  _mkdir(wordsDir);
+#else
+  mkdir(wordsDir, 0755);
+#endif
 }
 
 
@@ -121,7 +130,8 @@ void ChooseListToEdit(void)
 
   if (!lists_dir)
   {
-    fprintf(stderr, "ChooseListToEdit() - cannot open custom word list directory!\n");
+    fprintf(stderr, "ChooseListToEdit() - cannot open custom word list directory: %s\n", wordsDir);
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Unable to open word list directory."));
     return;
   }
 
@@ -154,6 +164,8 @@ void ChooseListToEdit(void)
     {
       /* We know it opens safely because CheckFile() returned 1 */
       fp = fopen(fn,"r");
+      if (!fp)
+        continue;
       /* HACK: we should get the names from file :) */
       if (EOF == fscanf(fp, "%[^\n]\n", list_titles[num_lists]))
       {
@@ -445,6 +457,8 @@ void ChooseListToEdit(void)
         {
           /* We know it opens safely because CheckFile() returned 1 */
           fp = fopen(fn,"r");
+          if (!fp)
+            continue;
           /* HACK: we should get the names from file :) */
           if (EOF == fscanf(fp, "%[^\n]\n", list_titles[num_lists]))
           {
