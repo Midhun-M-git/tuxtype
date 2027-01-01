@@ -15,7 +15,7 @@ jobs:
     - name: Install Dependencies
       run: |
         brew update
-        brew install cmake pkg-config dylibbundler gettext libpng libxml2 librsvg cairo espeak-ng \
+        brew install cmake pkg-config dylibbundler gettext readline libpng libxml2 librsvg cairo espeak-ng \
           sdl3 sdl3_image sdl3_ttf sdl3_mixer
 
     - name: Checkout tuxtype
@@ -36,6 +36,8 @@ jobs:
         mkdir -p "${STAGE_DIR}"
         HOMEBREW_PREFIX="$(brew --prefix)"
         GETTEXT_PREFIX="$(brew --prefix gettext)"
+        READLINE_PREFIX="$(brew --prefix readline)"
+        export PKG_CONFIG_PATH="${READLINE_PREFIX}/lib/pkgconfig:${GETTEXT_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         cd t4kcommon
         mkdir build && cd build
         cmake .. \
@@ -52,12 +54,14 @@ jobs:
         STAGE_DIR="$(pwd)/stage"
         HOMEBREW_PREFIX="$(brew --prefix)"
         GETTEXT_PREFIX="$(brew --prefix gettext)"
+        READLINE_PREFIX="$(brew --prefix readline)"
+        export PKG_CONFIG_PATH="${READLINE_PREFIX}/lib/pkgconfig:${GETTEXT_PREFIX}/lib/pkgconfig:${STAGE_DIR}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         cd tuxtype
         mkdir build && cd build
         cmake .. \
           -DCMAKE_INSTALL_PREFIX="${STAGE_DIR}" \
           -DCMAKE_PREFIX_PATH="${HOMEBREW_PREFIX};${GETTEXT_PREFIX};${STAGE_DIR}" \
-          -DCMAKE_C_FLAGS="-I${HOMEBREW_PREFIX}/include -I${GETTEXT_PREFIX}/include -I${STAGE_DIR}/include -DHAVE_SETENV=1" \
+          -DCMAKE_C_FLAGS="-I${HOMEBREW_PREFIX}/include -I${GETTEXT_PREFIX}/include -I${STAGE_DIR}/include" \
           -DCMAKE_EXE_LINKER_FLAGS="-L${HOMEBREW_PREFIX}/lib -L${GETTEXT_PREFIX}/lib -L${STAGE_DIR}/lib -lintl -liconv -lpng"
         make -j$(sysctl -n hw.ncpu)
         make translations || true
