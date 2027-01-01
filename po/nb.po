@@ -350,3 +350,6 @@ msgstr "Musikkvolum"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Talehastighet %s"
+
+msgid "Lesson %d"
+msgstr "Leksjon %d"

@@ -345,3 +345,6 @@ msgstr "Volum muzică"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Viteză vorbire %s"
+
+msgid "Lesson %d"
+msgstr "Lecția %d"

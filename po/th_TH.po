@@ -348,3 +348,6 @@ msgstr "ระดับเสียงดนตรี"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "ความเร็วเสียงพูด %s"
+
+msgid "Lesson %d"
+msgstr "บทเรียนที่ %d"

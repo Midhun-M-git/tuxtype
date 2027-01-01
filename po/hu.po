@@ -349,3 +349,6 @@ msgstr "Zene hangereje"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Beszédsebesség %s"
+
+msgid "Lesson %d"
+msgstr "%d. lecke"

@@ -377,3 +377,6 @@ msgstr "Hlasitost hudby"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Rychlost řeči %s"
+
+msgid "Lesson %d"
+msgstr "Lekce %d"

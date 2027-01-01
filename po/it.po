@@ -430,3 +430,6 @@ msgstr "Digita il nome della nuova lista e premi 'OK' o 'RETURN' per salvare"
 #: src/editor.c
 msgid "Do you want to delete this wordlist:"
 msgstr "Vuoi eliminare questa lista di parole:"
+
+msgid "Lesson %d"
+msgstr "Lezione %d"

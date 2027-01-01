@@ -354,3 +354,6 @@ msgstr "Muzikos garsumas"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Kalbos greitis %s"
+
+msgid "Lesson %d"
+msgstr "Pamoka %d"

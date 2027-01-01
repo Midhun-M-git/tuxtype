@@ -348,3 +348,6 @@ msgstr "Musiikin voimakkuus"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Puhenopeus %s"
+
+msgid "Lesson %d"
+msgstr "Oppitunti %d"

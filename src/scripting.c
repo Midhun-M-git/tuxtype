@@ -44,6 +44,7 @@ static char hex2int(char b, char s);
 static int load_script(const char* fn);
 static void run_script(void);
 static int is_xml_file(const struct dirent* xml_dirent);
+static void format_lesson_display_name(const char* filename, char* out, size_t out_size);
 /************************************************************************/
 /*                                                                      */ 
 /*         "Public" functions (callable throughout program)             */
@@ -143,7 +144,8 @@ int XMLLesson(void)
   int num_scripts = 0;
   char script_path[FNLEN];
   char script_filenames[MAX_LESSONS][FNLEN];
-  char fn[FNLEN]; 
+  char script_display_names[MAX_LESSONS][FNLEN];
+  char fn[FNLEN];
 
   int stop = 0;
   int loc = 0;
@@ -291,8 +293,11 @@ int XMLLesson(void)
   /* let the user pick the lesson script */
   for (i = 0; i < num_scripts; i++)
   {
-    titles[i] = BlackOutline( script_filenames[i], DEFAULT_MENU_FONT_SIZE, &white );
-    select[i] = BlackOutline( script_filenames[i], DEFAULT_MENU_FONT_SIZE, &yellow);
+    format_lesson_display_name(script_filenames[i],
+                               script_display_names[i],
+                               sizeof(script_display_names[i]));
+    titles[i] = BlackOutline( script_display_names[i], DEFAULT_MENU_FONT_SIZE, &white );
+    select[i] = BlackOutline( script_display_names[i], DEFAULT_MENU_FONT_SIZE, &yellow);
   }
 
   left = LoadImage("left.png", IMG_ALPHA);
@@ -488,7 +493,7 @@ int XMLLesson(void)
         if (i == loc && select[loc])
         {   /* Draw selected text in yellow:  */
           SDL_BlitSurface(select[loc], NULL, T4K_GetScreen(), &titleRects[i%8]);
-		  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",script_filenames[loc]);
+		  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",script_display_names[loc]);
         }
         else if (titles[i])
         {            /* Draw unselected text in white: */
@@ -1809,6 +1814,104 @@ static void close_script(void)
 
     /* -- and remember you did -- */
     curScript = NULL;
+  }
+}
+
+
+static void format_lesson_display_name(const char* filename, char* out, size_t out_size)
+{
+  char stem[FNLEN];
+  size_t len;
+  static const char* const numbered_prefixes[] = {
+    "basic_lesson_",
+    "lesson_",
+    "leccion_basica_",
+    "basis_lektion_",
+    "lleicion_basica_",
+    "ypok_",
+    NULL
+  };
+
+  if (!out || out_size == 0)
+    return;
+  out[0] = '\0';
+  if (!filename || filename[0] == '\0')
+    return;
+
+  snprintf(stem, sizeof(stem), "%s", filename);
+  len = strlen(stem);
+  if (len >= 4 && strncasecmp(stem + len - 4, ".xml", 4) == 0)
+    stem[len - 4] = '\0';
+
+  /* Check known numbered lesson prefixes or pure numeric names (e.g. 0.xml, Lesson_01.xml) */
+  {
+    const char* digits = NULL;
+    int p_idx;
+    for (p_idx = 0; numbered_prefixes[p_idx] != NULL; p_idx++)
+    {
+      size_t plen = strlen(numbered_prefixes[p_idx]);
+      if (strncasecmp(stem, numbered_prefixes[p_idx], plen) == 0)
+      {
+        digits = stem + plen;
+        break;
+      }
+    }
+    if (!digits && stem[0] != '\0')
+      digits = stem;
+
+    if (digits && digits[0] != '\0')
+    {
+      int all_digits = 1;
+      const char* d;
+      for (d = digits; *d != '\0'; d++)
+      {
+        if (*d < '0' || *d > '9')
+        {
+          all_digits = 0;
+          break;
+        }
+      }
+      if (all_digits)
+      {
+        long num = strtol(digits, NULL, 10);
+        const char* fmt = _("Lesson %d");
+        const char* marker = strstr(fmt, "%d");
+        if (marker && strchr(fmt, '%') == marker && strchr(marker + 2, '%') == NULL)
+        {
+          size_t pre = (size_t)(marker - fmt);
+          snprintf(out, out_size, "%.*s%ld%s", (int)pre, fmt, num, marker + 2);
+        }
+        else
+        {
+          snprintf(out, out_size, "Lesson %ld", num);
+        }
+        return;
+      }
+    }
+  }
+
+  /* Fallback for descriptive filenames (e.g. les_jours_de_la_semaine.xml -> Les Jours De La Semaine) */
+  {
+    size_t src = 0, dst = 0;
+    int cap_next = 1;
+    while (stem[src] != '\0' && dst + 1 < out_size)
+    {
+      unsigned char ch = (unsigned char)stem[src++];
+      if (ch == '_' || ch == '-' || ch == ' ')
+      {
+        if (dst > 0 && out[dst - 1] != ' ')
+          out[dst++] = ' ';
+        cap_next = 1;
+      }
+      else
+      {
+        out[dst++] = cap_next ? (char)toupper(ch) : (char)ch;
+        cap_next = 0;
+      }
+    }
+    while (dst > 0 && out[dst - 1] == ' ')
+      dst--;
+    out[dst] = '\0';
   }
 }
 

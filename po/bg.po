@@ -238,3 +238,6 @@ msgstr "Грешки"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Accuracy"
 msgstr "Точност"
+
+msgid "Lesson %d"
+msgstr "Урок %d"

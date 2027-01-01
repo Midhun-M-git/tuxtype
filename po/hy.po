@@ -238,3 +238,6 @@ msgstr "Սխալներ"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Accuracy"
 msgstr "Ճշգրտություն"
+
+msgid "Lesson %d"
+msgstr "Դաս %d"

@@ -344,3 +344,6 @@ msgstr "Гучність музики"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Швидкість мовлення %s"
+
+msgid "Lesson %d"
+msgstr "Урок %d"

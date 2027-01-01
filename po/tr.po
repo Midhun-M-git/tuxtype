@@ -348,3 +348,6 @@ msgstr "Müzik düzeyi"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Konuşma hızı %s"
+
+msgid "Lesson %d"
+msgstr "Ders %d"

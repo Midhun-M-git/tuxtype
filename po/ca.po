@@ -354,3 +354,6 @@ msgstr "Volum de la música"
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Speech rate %s"
 msgstr "Velocitat de la veu %s"
+
+msgid "Lesson %d"
+msgstr "Lliçó %d"

@@ -308,3 +308,6 @@ msgstr "ടെക്സ്റ്റ്-ടു-സ്പീച്ച് സജ്
 #: data/menus/main_menu.xml src/titlescreen.c src/pause.c
 msgid "Text to speech disabled."
 msgstr "ടെക്സ്റ്റ്-ടു-സ്പീച്ച് നിർജ്ജീവമാക്കി."
+
+msgid "Lesson %d"
+msgstr "പാഠം %d"
