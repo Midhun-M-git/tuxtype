@@ -638,10 +638,33 @@ scriptType* curScript = NULL;
 pageType* curPage = NULL;
 itemType* curItem = NULL;
 
+static int read_script_line(FILE* f, char* str, size_t size)
+{
+  while (fgets(str, (int)size, f) != NULL)
+  {
+    size_t sl = strlen(str);
+    while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
+      str[--sl] = '\0';
+
+    size_t lead = 0;
+    while (lead < sl && (str[lead] == ' ' || str[lead] == '\t' ||
+                         str[lead] == '\v' || str[lead] == '\f'))
+      lead++;
+    if (lead > 0)
+    {
+      memmove(str, str + lead, sl - lead + 1);
+      sl -= lead;
+    }
+    if (sl > 0)
+      return 1;
+  }
+  return EOF;
+}
+
 static int load_script(const char* fn)
 {
   int i;
-  char str[FNLEN];
+  char str[4096];
   FILE* f = NULL;
     
   DEBUGCODE
@@ -666,16 +689,9 @@ static int load_script(const char* fn)
 
   do
   {
-    int fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
+    int fscanf_result = read_script_line(f, str, sizeof(str));
     if (fscanf_result == EOF)
       break;
-    {
-      size_t sl = strlen(str);
-      while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
-        str[--sl] = '\0';
-      if (sl == 0)
-        continue;
-    }
 
     if (strncmp("<!--", str, 4) == 0)
     {
@@ -699,20 +715,16 @@ static int load_script(const char* fn)
             // if the comment end was not found get another line
             if (!found)
             {
-                fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
-                if (fscanf_result != EOF)
-                {
-                  size_t sl = strlen(str);
-                  while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
-                    str[--sl] = '\0';
-                }
+                fscanf_result = read_script_line(f, str, sizeof(str));
                 tmpStr = str;
             }
 
             // we did find the end of the comment
             else
             {
- 
+                while (*tmpStr == ' ' || *tmpStr == '\t')
+                  tmpStr++;
+
                 if (strlen(tmpStr) > 0)
                 {
                     // copy the rest of the line into str for processing (overlapping safe)
@@ -722,13 +734,7 @@ static int load_script(const char* fn)
                 else
                 {
                     // str needs another line, this one is used up
-                    fscanf_result = fgets(str, sizeof(str), f) ? 1 : EOF;
-                    if (fscanf_result != EOF)
-                    {
-                      size_t sl = strlen(str);
-                      while (sl > 0 && (str[sl - 1] == '\n' || str[sl - 1] == '\r'))
-                        str[--sl] = '\0';
-                    }
+                    fscanf_result = read_script_line(f, str, sizeof(str));
                     tmpStr = str;
                 }
                 
