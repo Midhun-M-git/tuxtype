@@ -492,22 +492,25 @@ int Phrases(wchar_t* pphrase )
         /* Store Braille chord keys until key release when Braille mode is active */
         if (settings.braille && !event.key.repeat)
         {
-          wchar_t dot = (wchar_t)(event.key.key & 0xFFFF);
+          wchar_t dot = braille_map_input_key((wchar_t)(event.key.key & 0xFFFF));
           int dup = 0;
           int k_idx;
-          for (k_idx = 0; k_idx < braille_iter; k_idx++)
+          if (dot != L'\0')
           {
-            if (pressed_letters[k_idx] == dot)
+            for (k_idx = 0; k_idx < braille_iter; k_idx++)
             {
-              dup = 1;
-              break;
+              if (pressed_letters[k_idx] == dot)
+              {
+                dup = 1;
+                break;
+              }
             }
-          }
-          if (!dup && braille_iter < 63)
-          {
-            pressed_letters[braille_iter] = dot;
-            braille_iter++;
-            pressed_letters[braille_iter] = L'\0';
+            if (!dup && braille_iter < 63)
+            {
+              pressed_letters[braille_iter] = dot;
+              braille_iter++;
+              pressed_letters[braille_iter] = L'\0';
+            }
           }
         }
       }

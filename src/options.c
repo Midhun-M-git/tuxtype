@@ -44,7 +44,9 @@ void Opts_Initialize(void)
   settings.use_english = DEFAULT_USE_ENGLISH;
   settings.fullscreen = DEFAULT_FULLSCREEN;
   settings.sys_sound = DEFAULT_SYS_SOUND;
-  settings.braille = DEFAULT_BRAILLE;  
+  settings.braille = DEFAULT_BRAILLE;
+  strncpy(settings.braille_keys, DEFAULT_BRAILLE_KEYS, sizeof(settings.braille_keys) - 1);
+  settings.braille_keys[sizeof(settings.braille_keys) - 1] = '\0';
   settings.tts = DEFAULT_TTS;
   text_to_speech_status = DEFAULT_TTS;
   settings.tts_volume = DEFAULT_TTS_VOLUME;

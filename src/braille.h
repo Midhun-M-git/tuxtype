@@ -36,4 +36,17 @@ int braille_load_theme_map(const char *theme_name, int use_english);
  * Also updates *out_pos (0=begin, 1=middle, 2=end) when out_pos is non-NULL. */
 int braille_find_entry(wchar_t target_ch, int use_english, int *out_pos);
 
+/* Validate a 6-character custom Braille dot key string:
+ * must be exactly 6 unique printable non-space lowercase ASCII chars. */
+int braille_validate_keys(const char *keys);
+
+/* Map a pressed SDL key (lowercase/ASCII) using settings.braille_keys to the
+ * canonical dot key ('f','d','s','j','k','l'). Preserves ' ', 'g', ';'.
+ * Returns L'\0' if the key should be ignored for Braille chord input. */
+wchar_t braille_map_input_key(wchar_t key);
+
+/* Interactive Options screen to view/customize the 6 Braille dot keys,
+ * with full keyboard navigation, mouse support, and TTS feedback. */
+void SetupBrailleKeys(void);
+
 #endif /* BRAILLE_H */

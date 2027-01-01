@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 
 #include "menu.h"
+#include "braille.h"
 #include "titlescreen.h"
 #include "funcs.h"
 #include "editor.h"
@@ -184,6 +185,7 @@ int handle_activity(int act, int param)
 
         case RUN_SET_BRAILLE_KEYS:
             DEBUGMSG(debug_menu, "activity: RUN_SET_BRAILLE_KEYS\n");
+            SetupBrailleKeys();
             break;
 
         case RUN_PROJECT_INFO:

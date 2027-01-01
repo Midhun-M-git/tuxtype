@@ -30,6 +30,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <ctype.h>
 #include "funcs.h"
 #include "SDL_extras.h"
+#include "braille.h"
 
 
 SDL_Window* window = NULL;
@@ -381,6 +382,23 @@ static int load_settings_fp(FILE* fp)
       if (settings.tts_rate < 0) settings.tts_rate = 0;
       setting_found = 1;
     }
+    else if (strncmp(setting, "braille_keys", FNLEN) == 0)
+    {
+      if (braille_validate_keys(value))
+      {
+        strncpy(settings.braille_keys, value, sizeof(settings.braille_keys) - 1);
+        settings.braille_keys[sizeof(settings.braille_keys) - 1] = '\0';
+        DEBUGCODE {fprintf(stderr, "LoadSettings: Setting braille_keys to %s\n", settings.braille_keys);}
+      }
+      else
+      {
+        fprintf(stderr, "LoadSettings: Invalid braille_keys '%s', using default '%s'\n",
+                value, DEFAULT_BRAILLE_KEYS);
+        strncpy(settings.braille_keys, DEFAULT_BRAILLE_KEYS, sizeof(settings.braille_keys) - 1);
+        settings.braille_keys[sizeof(settings.braille_keys) - 1] = '\0';
+      }
+      setting_found = 1;
+    }
     else if (strncmp(setting, "braille", FNLEN) == 0)
     {
       DEBUGCODE {fprintf(stderr, "LoadSettings: Setting braille to %s\n", value);}
@@ -458,6 +476,8 @@ void SaveSettings(void)
 	fprintf( settingsFile, "tts=%d\n", settings.tts);
 	fprintf( settingsFile, "tts_rate=%d\n", settings.tts_rate);
 	fprintf( settingsFile, "braille=%d\n", settings.braille);
+	fprintf( settingsFile, "braille_keys=%s\n",
+	         braille_validate_keys(settings.braille_keys) ? settings.braille_keys : DEFAULT_BRAILLE_KEYS);
 
 
 // 	if (screen->flags & SDL_FULLSCREEN){
