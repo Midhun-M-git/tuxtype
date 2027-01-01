@@ -89,6 +89,8 @@ target_compile_definitions(${EXE_NAME} PRIVATE
 
 if(MINGW)
     target_compile_definitions(${EXE_NAME} PRIVATE HAVE_PUTENV=1)
+elseif(UNIX)
+    target_compile_definitions(${EXE_NAME} PRIVATE HAVE_SETENV=1)
 endif()
 
 if(WITH_ESPEAK)

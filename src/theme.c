@@ -127,6 +127,16 @@ void ChooseTheme(void)
   if (!world || !left || !right || !CurrentBkgd())
   {
     fprintf(stderr, "ChooseTheme() - could not load needed image.\n");
+    for (i = 0; i < themes; i++)
+    {
+      if (titles[i]) SDL_FreeSurface(titles[i]);
+      if (select[i]) SDL_FreeSurface(select[i]);
+      titles[i] = select[i] = NULL;
+    }
+    if (world) SDL_FreeSurface(world);
+    if (left) SDL_FreeSurface(left);
+    if (right) SDL_FreeSurface(right);
+    world = left = right = NULL;
     return;
   }
 

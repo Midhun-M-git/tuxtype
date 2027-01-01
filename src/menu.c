@@ -331,7 +331,11 @@ static int chooseWordlist(void)
 
     result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
     if (result == EOF)
+    {
+      fclose(tempFile);
+      tempFile = NULL;
       continue;
+    }
 
     /* check to see if it has a \r at the end of it (dos format!) */
     if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
@@ -390,7 +394,11 @@ static int chooseWordlist(void)
 
       result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
       if (result == EOF)
+      {
+        fclose(tempFile);
+        tempFile = NULL;
         continue;
+      }
 
       /* check to see if it has a \r at the end of it (dos format!) */
       if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
@@ -444,7 +452,11 @@ static int chooseWordlist(void)
 
       result = fscanf(tempFile, "%[^\n]\n", wordlistName[lists]);
       if (result == EOF)
+      {
+        fclose(tempFile);
+        tempFile = NULL;
         continue;
+      }
 
       /* check to see if it has a \r at the end of it (dos format!) */
       if (wordlistName[lists][strlen(wordlistName[lists]) - 1] == '\r')
@@ -458,6 +470,12 @@ static int chooseWordlist(void)
   }
 
   //DEBUGMSG { fprintf(stderr, "Found %d .txt file(s) in words dir\n", lists); }
+
+  if (lists == 0)
+  {
+    fprintf(stderr, "chooseWordList() - no wordlists found\n");
+    return 0;
+  }
 
   
   /* Done scanning for word lists, now display them for user selection: */
@@ -487,7 +505,8 @@ static int chooseWordlist(void)
 
     SDL_FreeSurface(left);
     SDL_FreeSurface(right);
-    left = right = NULL;
+    SDL_FreeSurface(bkg);
+    left = right = bkg = NULL;
 
     return 0;
   }
@@ -558,8 +577,10 @@ static int chooseWordlist(void)
             {
               loc = loc - (loc % 8) + i;
               ClearWordList(); /* clear old selection */
-              GenerateWordList(wordlistFile[loc]); 
-              stop = 1;
+              if (GenerateWordList(wordlistFile[loc]) > 0)
+                stop = 1;
+              else
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("No words in list"));
               break;
             }
           }
@@ -575,9 +596,14 @@ static int chooseWordlist(void)
 
           if (event.key.key == SDLK_RETURN)
           {
-            ClearWordList(); /* clear old selection */
-            GenerateWordList(wordlistFile[loc]); 
-            stop = 1;
+            if (lists > 0 && loc >= 0 && loc < lists)
+            {
+              ClearWordList(); /* clear old selection */
+              if (GenerateWordList(wordlistFile[loc]) > 0)
+                stop = 1;
+              else
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("No words in list"));
+            }
             break;
           }
 
@@ -670,7 +696,8 @@ static int chooseWordlist(void)
 
   SDL_FreeSurface(left);
   SDL_FreeSurface(right);
-  left = right = NULL; /* Maybe overkill - about to be destroyed anyway */
+  SDL_FreeSurface(bkg);
+  left = right = bkg = NULL; /* Maybe overkill - about to be destroyed anyway */
 
   //DEBUGMSG { fprintf( stderr, "Leaving chooseWordlist();\n" ); }
 
