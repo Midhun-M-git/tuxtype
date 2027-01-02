@@ -121,7 +121,6 @@ void GraphicsInit(void)
     exit(2);
   }
 
-  SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_STRETCH);
   T4K_SetWindowAndRenderer(window, renderer);
 
   screen = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_ARGB8888);
@@ -743,6 +742,7 @@ static void seticon(void)
 
 void Cleanup(void)
 {
+  FreeBothBkgds();
   T4K_Tts_cleanup();
   if (screen)
   {

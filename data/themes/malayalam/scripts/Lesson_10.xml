@@ -9,11 +9,11 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍.</text>
    <text align="center" color="#ffff00">ഒ ഊ ഭ ഢ ഞ</text>
    <text align="center" color="#00ffff">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="33" y="215">ഒ</text>
-   <text color="#ffff00" x="250" y="250">ഊ</text>
-   <text color="#ffff00" x="290" y="250">ഭ</text>
-   <text color="#ffff00" x="480" y="250">ഢ</text>
-   <text color="#ffff00" x="510" y="250">ഞ</text>
+   <text color="#000000" size="16" x="36" y="206">ഒ</text>
+   <text color="#000000" size="16" x="198" y="234">ഊ</text>
+   <text color="#000000" size="16" x="229" y="234">ഭ</text>
+   <text color="#000000" size="16" x="380" y="234">ഢ</text>
+   <text color="#000000" size="16" x="411" y="234">ഞ</text>
   <waitforchar/>
    <prac goal="15">ഒ ഊ ഭ ഢ ഞ ഭ ഢ ഞ</prac>
    <prac>ഒ ഊ ഭ ഢ ഞ ഭ ഢ ഞ</prac>
@@ -41,11 +41,11 @@
    <text align="center" y="20">അഭ്യാസം</text>
    <text align="center" color="#ffff00" y="50">ഭഞ ഢഭ ഒഞ ഊഭ </text>
    <text align="center" color="#00ffff" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="33" y="215">ഒ</text>
-   <text color="#ffff00" x="250" y="250">ഊ</text>
-   <text color="#ffff00" x="290" y="250">ഭ</text>
-   <text color="#ffff00" x="480" y="250">ഢ</text>
-   <text color="#ffff00" x="518" y="250">ഞ</text>
+   <text color="#000000" size="16" x="36" y="206">ഒ</text>
+   <text color="#000000" size="16" x="198" y="234">ഊ</text>
+   <text color="#000000" size="16" x="229" y="234">ഭ</text>
+   <text color="#000000" size="16" x="380" y="234">ഢ</text>
+   <text color="#000000" size="16" x="411" y="234">ഞ</text>
    <waitforchar/>
    <prac>ഒഭ ഊഢ ഭഞ ഢഭ ഊഭ ഊഞ ഊഞ</prac>
    <prac>ഢഭ ഒഞ ഊഭ ഢഭ ഒഞ ഊഭ ഊഞ </prac>

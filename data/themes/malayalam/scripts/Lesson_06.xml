@@ -9,12 +9,12 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍.</text>
    <text align="center" color="#ffff00">െ  ം  മ  ,  .  യ </text>
    <text align="center" color="#00ffff">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="115" y="325">െ</text>
-   <text color="#ffff00" x="156" y="325">ം</text>
-   <text color="#ffff00" x="197" y="325">മ</text>
-   <text color="#ffff00" x="390" y="322">,</text>
-   <text color="#ffff00" x="428" y="322">.</text>
-   <text color="#ffff00" x="463" y="325">യ</text>
+   <text color="#000000" size="16" x="96" y="294">െ</text>
+   <text color="#000000" size="16" x="126" y="294">ം</text>
+   <text color="#000000" size="16" x="156" y="294">മ</text>
+   <text color="#000000" size="16" x="308" y="294">,</text>
+   <text color="#000000" size="16" x="339" y="294">.</text>
+   <text color="#000000" size="16" x="369" y="294">യ</text>
   <waitforchar/>
    <prac goal="15">െ ം മ , . യ ം െ</prac>
    <prac>യ ം മ . , ം മ െ യ</prac>
@@ -42,12 +42,12 @@
    <text align="center" y="20">അഭ്യാസം</text>  
    <text align="center" color="#ffff00" y="50">മയം മം മ.യമ</text>
    <text align="center" color="#00ffff" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="115" y="325">െ</text>
-   <text color="#ffff00" x="156" y="325">ം</text>
-   <text color="#ffff00" x="197" y="325">മ</text>
-   <text color="#ffff00" x="390" y="322">,</text>
-   <text color="#ffff00" x="428" y="322">.</text>
-   <text color="#ffff00" x="463" y="325">യ</text>
+   <text color="#000000" size="16" x="96" y="294">െ</text>
+   <text color="#000000" size="16" x="126" y="294">ം</text>
+   <text color="#000000" size="16" x="156" y="294">മ</text>
+   <text color="#000000" size="16" x="308" y="294">,</text>
+   <text color="#000000" size="16" x="339" y="294">.</text>
+   <text color="#000000" size="16" x="369" y="294">യ</text>
    <waitforchar/>
    <prac>മയം മം മ. ., യമ, യെമ മംമയ .,.</prac>
    <prac>യമ, യെമ മംമയ .,. യെമ മംമയ .,.</prac>

@@ -9,10 +9,10 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍.</text>
    <text align="center"> ൊ ൂ ബ ഡ </text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="30" y="215">ൊ</text>
-   <text color="#ffffff" x="250" y="250">ൂ</text>
-   <text color="#ffffff" x="290" y="250">ബ</text>
-   <text color="#ffffff" x="480" y="250">ഡ</text>
+   <text color="#000000" size="16" x="36" y="206">ൊ</text>
+   <text color="#000000" size="16" x="198" y="234">ൂ</text>
+   <text color="#000000" size="16" x="229" y="234">ബ</text>
+   <text color="#000000" size="16" x="380" y="234">ഡ</text>
   <waitforchar/>
    <prac goal="15">ബൂ ബൊ ഡൂ ഡൊ ബൂ ഡൊ ഡൂ</prac>
    <prac>ബൂ ബൊ ഡൂ ഡൊ ബൂ ഡൊ ഡൂ</prac>
@@ -42,14 +42,13 @@
    <text align="center">See how fast you are at this one!</text>   
    <text align="center">ബൂഡൊ ഡൂബൊ ഡൂബ </text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="30" y="215">ൊ</text>
-   <text color="#ffffff" x="250" y="250">ൂ</text>
-   <text color="#ffffff" x="290" y="250">ബ</text>
-   <text color="#ffffff" x="480" y="250">ഡ</text>
+   <text color="#000000" size="16" x="36" y="206">ൊ</text>
+   <text color="#000000" size="16" x="198" y="234">ൂ</text>
+   <text color="#000000" size="16" x="229" y="234">ബ</text>
+   <text color="#000000" size="16" x="380" y="234">ഡ</text>
    <waitforchar/>
    <prac>ഡൂബൊ ഡൂബ ബൂ ബൊ ഡൂ ബൊ ഡൂ ഡൊ</prac>
    <prac>ബൂഡൊ ഡൂബൊ ഡൂബ ബൂഡൊ ഡൂബൊ ഡൂബ </prac>
    <prac>ബൂഡൊ ഡൂബൊ ഡൂബ ബൂ ബൊ ഡൂ ഡൊ</prac>
  </page>
 </script>
-ര

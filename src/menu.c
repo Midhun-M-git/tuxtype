@@ -260,6 +260,7 @@ static int chooseWordlist(void)
   int stop = 0;
   int loc = 0;
   int old_loc = 1;
+  int redraw = 1;
   int lists = 0;
   int i;
   char wordPath[FNLEN];
@@ -550,6 +551,25 @@ static int chooseWordlist(void)
   {
     while (SDL_PollEvent(&event))
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        SDL_Surface *scr = T4K_GetScreen();
+        if (scr)
+        {
+          SDL_Surface *new_bkg = T4K_LoadBkgd("title/menu_bkg.jpg", scr->w, scr->h);
+          if (new_bkg)
+          {
+            SDL_FreeSurface(bkg);
+            bkg = new_bkg;
+          }
+          leftRect.x = scr->w/2 - 80 - (leftRect.w/2);
+          leftRect.y = scr->h - 50;
+          rightRect.x = scr->w/2 + 80 - (rightRect.w/2);
+          rightRect.y = scr->h - 50;
+        }
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -655,15 +675,32 @@ static int chooseWordlist(void)
 
           if (event.key.key == SDLK_F9)
             ToggleBraille();
+          if (event.key.key == SDLK_F10)
+          {
+            SDL_Surface *new_bkg;
+            SwitchScreenMode();
+            new_bkg = T4K_LoadBkgd("title/menu_bkg.jpg", T4K_GetScreen()->w, T4K_GetScreen()->h);
+            if (new_bkg)
+            {
+              SDL_FreeSurface(bkg);
+              bkg = new_bkg;
+            }
+            leftRect.x = T4K_GetScreen()->w/2 - 80 - (leftRect.w/2);
+            leftRect.y = T4K_GetScreen()->h - 50;
+            rightRect.x = T4K_GetScreen()->w/2 + 80 - (rightRect.w/2);
+            rightRect.y = T4K_GetScreen()->h - 50;
+            redraw = 1;
+          }
       }
     }
 
-    /* Redraw if we have changed location: */
-    if (old_loc != loc)
+    /* Redraw if we have changed location or resized: */
+    if (old_loc != loc || redraw)
     {
       int start;
 
-      SDL_BlitSurface(bkg, NULL, T4K_GetScreen(), NULL );
+      if (bkg)
+        SDL_BlitSurface(bkg, NULL, T4K_GetScreen(), NULL );
 
       start = loc - (loc % 8);
 
@@ -672,17 +709,14 @@ static int chooseWordlist(void)
         titleRects[i % 8].x = T4K_GetScreen()->w/2 - (titles[i]->w/2);
         if (i == loc)
         {
-			/* Draw selected text in yellow:  */
           SDL_BlitSurface(select[loc], NULL, T4K_GetScreen(), &titleRects[i%8]);
-          
-          /* --- Announce the selected word list */
-          T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",wordlistName[loc]);
+          if (old_loc != loc)
+            T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",wordlistName[loc]);
         }  
         else
         {
-			/* Draw unselected text in white: */
             SDL_BlitSurface(titles[i], NULL, T4K_GetScreen(), &titleRects[i%8]);
-		}
+        }
       }
 
       /* --- draw arrow buttons --- */
@@ -693,6 +727,7 @@ static int chooseWordlist(void)
         SDL_BlitSurface(right, NULL, T4K_GetScreen(), &rightRect);
 
       T4K_PresentScreen();
+      redraw = 0;
     }
 
     SDL_Delay(40);

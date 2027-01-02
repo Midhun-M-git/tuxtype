@@ -9,14 +9,14 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍</text>
    <text align="center" color="#ffff00">ഔ ഐ ആ ഈ ങ ഘ ധ ഝ</text>
    <text align="center" color="#00ffff">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="80" y="250">ഔ</text>
-   <text color="#ffff00" x="120" y="250">ഐ</text>
-   <text color="#ffff00" x="165" y="250">ആ</text>
-   <text color="#ffff00" x="205" y="250">ഈ</text>
-   <text color="#ffff00" x="325" y="250">ങ</text>
-   <text color="#ffff00" x="365" y="250">ഘ</text>
-   <text color="#ffff00" x="405" y="250">ധ</text>
-   <text color="#ffff00" x="443" y="250">ഝ</text>
+   <text color="#000000" size="16" x="77" y="234">ഔ</text>
+   <text color="#000000" size="16" x="107" y="234">ഐ</text>
+   <text color="#000000" size="16" x="138" y="234">ആ</text>
+   <text color="#000000" size="16" x="168" y="234">ഈ</text>
+   <text color="#000000" size="16" x="259" y="234">ങ</text>
+   <text color="#000000" size="16" x="289" y="234">ഘ</text>
+   <text color="#000000" size="16" x="320" y="234">ധ</text>
+   <text color="#000000" size="16" x="350" y="234">ഝ</text>
   <waitforchar/>
    <prac goal="15">ഔ ഐ ആ ഈ ഝ ഐ ങ ഘ ധ ഝ</prac>
    <prac>ങ ഘ ഔ ഐ ആ ഈ ങ ഘ ധ ങ ഝ</prac>
@@ -44,14 +44,14 @@
    <text align="center" y="20">അഭ്യാസം</text>   
    <text align="center" color="#ffff00" y="50">ഈങ ആഘ ആഝ ഔഘ</text>
    <text align="center" color="#00ffff" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="80" y="250">ഔ</text>
-   <text color="#ffff00" x="120" y="250">ഐ</text>
-   <text color="#ffff00" x="165" y="250">ആ</text>
-   <text color="#ffff00" x="205" y="250">ഈ</text>
-   <text color="#ffff00" x="325" y="250">ങ</text>
-   <text color="#ffff00" x="365" y="250">ഘ</text>
-   <text color="#ffff00" x="405" y="250">ധ</text>
-   <text color="#ffff00" x="443" y="250">ഝ</text>
+   <text color="#000000" size="16" x="77" y="234">ഔ</text>
+   <text color="#000000" size="16" x="107" y="234">ഐ</text>
+   <text color="#000000" size="16" x="138" y="234">ആ</text>
+   <text color="#000000" size="16" x="168" y="234">ഈ</text>
+   <text color="#000000" size="16" x="259" y="234">ങ</text>
+   <text color="#000000" size="16" x="289" y="234">ഘ</text>
+   <text color="#000000" size="16" x="320" y="234">ധ</text>
+   <text color="#000000" size="16" x="350" y="234">ഝ</text>
    <waitforchar/>
    <prac>ഈങ ഔഘ ഐധ ആഘ ആഝ ഔഘ ഐധ ഔഝ</prac>
    <prac>ആഘ ആഝ ഔഘ ഐധ ഔഘ ഔഘ ഐധ ഔഝ</prac>

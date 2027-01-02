@@ -9,9 +9,9 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍</text>
    <text align="center" color="#ffff00">ഉ ഫ ഠ</text>
    <text align="center" color="#00ffff">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="260" y="280">ഉ</text>
-   <text color="#ffff00" x="300" y="280">ഫ</text>
-   <text color="#ffff00" x="495" y="280">ഠ</text>
+   <text color="#000000" size="16" x="208" y="264">ഉ</text>
+   <text color="#000000" size="16" x="239" y="264">ഫ</text>
+   <text color="#000000" size="16" x="391" y="264">ഠ</text>
   <waitforchar/>
    <prac goal="15">ഉ ഫ ഠ ഫ ഉ ഠ ഫ ഉ ഠ ഠ ഉ</prac>
    <prac> ഫ ഉ ഫ ഠ ഫ ഉ ഠ ഫ ഉ ഠ ഠ ഉ</prac>
@@ -39,9 +39,9 @@
    <text align="center" y="20">അഭ്യാസം</text>  
    <text align="center" color="#ffff00" y="50">ഉഠ ഫഠ ഠഉ ഠഫ ഠഉഫ</text>
    <text align="center" color="#00ffff" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="260" y="280">ഉ</text>
-   <text color="#ffff00" x="300" y="280">ഫ</text>
-   <text color="#ffff00" x="495" y="280">ഠ</text>
+   <text color="#000000" size="16" x="208" y="264">ഉ</text>
+   <text color="#000000" size="16" x="239" y="264">ഫ</text>
+   <text color="#000000" size="16" x="391" y="264">ഠ</text>
   <waitforchar/>
    <prac>ഫഠ ഠഉ ഠഫ ഠഉഫ ഉഉഫ ഠഫഫ ഉഠ</prac>
    <prac>ഉഠ ഫഠ ഠഉ ഠഫ ഠഉഫ ഉഉഫ ഠഫഫ</prac>

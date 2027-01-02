@@ -298,6 +298,11 @@ void ChooseListToEdit(void)
     /* Handle user input: */
     while (SDL_PollEvent(&event))
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -531,6 +536,52 @@ void ChooseListToEdit(void)
     {
       int start;
 
+      if (!screen)
+        break;
+
+      if (directions[0])
+        directions_Rect[0].x = screen->w/2 - (directions[0]->w/2);
+      for (i = 1; i < 5; i++)
+        if (directions[i])
+          directions_Rect[i].x = screen->w/2 - (directions[i]->w/2);
+
+      if (new_button && NEW)
+      {
+        button_rect[New].x = screen->w - new_button->w - 20;
+        button_rect[New].y = screen->h/3;
+        button_text_rect[New].x = button_rect[New].x + (new_button->w/2 - NEW->w/2);
+        button_text_rect[New].y = button_rect[New].y + (NEW->h/2);
+      }
+
+      if (remove_button && REMOVE)
+      {
+        button_rect[Remove].x = button_rect[New].x;
+        button_rect[Remove].y = button_rect[New].y + remove_button->h + 10;
+        button_text_rect[Remove].x = button_rect[Remove].x + (remove_button->w/2 - REMOVE->w/2);
+        button_text_rect[Remove].y = button_text_rect[New].y + remove_button->h + 10;
+      }
+
+      if (done_button && DONE)
+      {
+        button_rect[Done].x = button_rect[Remove].x;
+        button_rect[Done].y = button_rect[Remove].y + done_button->h + 10;
+        button_text_rect[Done].x = button_rect[Done].x + (done_button->w/2 - DONE->w/2);
+        button_text_rect[Done].y = button_text_rect[Remove].y + done_button->h + 10;
+      }
+
+      leftRect.x = screen->w/10 - (leftRect.w/2);
+      leftRect.y = screen->h - 65;
+      rightRect.x = screen->w/10 + 100 - (rightRect.w/2);
+      rightRect.y = screen->h - 65;
+
+      titleRects[0].y = screen->h / 3 + (max_title_size ? (max_title_size->h/2) : 0);
+      titleRects[0].x = screen->w / 10;
+      for (i = 1; i < 8; i++)
+      {
+        titleRects[i].y = titleRects[i - 1].y + 30;
+        titleRects[i].x = screen->w / 10;
+      }
+
       if(CurrentBkgd())
         SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
 
@@ -629,6 +680,7 @@ void ChooseListToEdit(void)
     SDL_FreeSurface(left);
   if(right)
     SDL_FreeSurface(right);
+  FreeBothBkgds();
 }
 
 
@@ -798,6 +850,11 @@ void EditWordList(char* words_file)
   {
     while (SDL_PollEvent(&event)) 
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -1025,6 +1082,27 @@ void EditWordList(char* words_file)
     /* Redraw screen only when selection or list content changed: */
     if (!stop && (redraw || old_loc != loc))
     {
+      if (!screen)
+        break;
+      leftRect.x = screen->w/10 - (leftRect.w/2);
+      leftRect.y = screen->h - 65;
+      rightRect.x = screen->w/10 + 100 - (rightRect.w/2);
+      rightRect.y = screen->h - 65;
+      word_rects[0].y = screen->h / 3;
+      word_rects[0].x = screen->w / 10;
+      for (i = 1; i < 8; i++)
+      {
+        word_rects[i].y = word_rects[i - 1].y + 30;
+        word_rects[i].x = screen->w / 10;
+      }
+      if (title)
+        titleRect.x = screen->w/2 - (title->w/2);
+      if (wordlist_name)
+        wordlist_name_rect.x = screen->w/2 - wordlist_name->w/2;
+      for (i = 0; i < 4; i++)
+        if (directions[i])
+          directions_Rect[i].x = screen->w/2 - directions[i]->w/2;
+
       SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
       start = loc - (loc % 8);
       for (i = start; i < MIN(start + 8, number_of_words-1); i++)
@@ -1225,6 +1303,11 @@ int CreateNewWordList(void)
   {
     while (SDL_PollEvent(&event)) 
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -1488,6 +1571,11 @@ int ChooseRemoveList(char *name, char *filename)
   {
     while (SDL_PollEvent(&event)) 
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -1545,13 +1633,33 @@ int ChooseRemoveList(char *name, char *filename)
 
     if (!stop && redraw)
     {
-      SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
-      SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-      SDL_BlitSurface((selected_btn == 0) ? OK : OK_white, NULL, screen, &OK_rect_text);
-      SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-      SDL_BlitSurface((selected_btn == 1) ? CANCEL : CANCEL_white, NULL, screen, &CANCEL_rect_text);
-      SDL_BlitSurface(Directions, NULL, screen, &Directions_rect);
-      SDL_BlitSurface(wordname, NULL, screen, &wordname_rect);
+      if (!screen)
+        break;
+      OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
+      OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
+      OK_rect_text.y = screen->h/3 * 2 + (OK ? OK->h/2 : 0);
+      CANCEL_rect.x = screen->w/4 * 2; CANCEL_rect.y = screen->h/3 * 2;
+      CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
+      CANCEL_rect_text.y = screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
+      Directions_rect.x = screen->w/2 - (Directions ? Directions->w/2 : 0);
+      Directions_rect.y = screen->h/3;
+      wordname_rect.x = screen->w/2 - (wordname ? wordname->w/2 : 0);
+      wordname_rect.y = screen->h/3 + 30;
+
+      if (CurrentBkgd())
+        SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
+      if (OK_button)
+        SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
+      if ((selected_btn == 0) ? OK : OK_white)
+        SDL_BlitSurface((selected_btn == 0) ? OK : OK_white, NULL, screen, &OK_rect_text);
+      if (CANCEL_button)
+        SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
+      if ((selected_btn == 1) ? CANCEL : CANCEL_white)
+        SDL_BlitSurface((selected_btn == 1) ? CANCEL : CANCEL_white, NULL, screen, &CANCEL_rect_text);
+      if (Directions)
+        SDL_BlitSurface(Directions, NULL, screen, &Directions_rect);
+      if (wordname)
+        SDL_BlitSurface(wordname, NULL, screen, &wordname_rect);
 
       T4K_PresentScreen();
       redraw = 0;

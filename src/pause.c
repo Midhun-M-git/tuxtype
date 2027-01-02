@@ -133,7 +133,14 @@ int Pause(void)
 		old_sfx_volume = sfx_volume;
 		old_mus_volume = mus_volume;
 		old_tts_rate   = tts_rate;
-		while (SDL_PollEvent(&event)) 
+		while (SDL_PollEvent(&event)) {
+			if (HandleWindowResizeEvent(&event)) {
+				pause_draw(tts_rate, selected_opt);
+				if (settings.sys_sound)
+					draw_vols(sfx_volume, mus_volume, tts_rate, selected_opt);
+				T4K_PresentScreen();
+				continue;
+			}
 			switch (event.type) {
 				case SDL_EVENT_QUIT: 
 					exit(0);
@@ -200,6 +207,13 @@ int Pause(void)
 						ToggleTTS();
 					if (event.key.key == SDLK_F9)
 						ToggleBraille();
+					if (event.key.key == SDLK_F10) {
+						SwitchScreenMode();
+						pause_draw(tts_rate, selected_opt);
+						if (settings.sys_sound)
+							draw_vols(sfx_volume, mus_volume, tts_rate, selected_opt);
+						T4K_PresentScreen();
+					}
 					break;
 				case SDL_EVENT_MOUSE_BUTTON_DOWN:
 					mousePressed = 1;
@@ -209,10 +223,14 @@ int Pause(void)
 					mousePressed = 0;
 					break;
 			}
+		}
 		if (settings.sys_sound && mousePressed) {
+			float fx = 0.0f, fy = 0.0f;
 			int x, y;
 
-			SDL_GetMouseState(&x, &y);
+			SDL_GetMouseState(&fx, &fy);
+			x = (int)fx;
+			y = (int)fy;
 			/* check to see if they clicked on a button */
 
 			if (inRect(rectUp, x, y)) {
@@ -388,7 +406,10 @@ static void pause_draw(int tts_rate, int selected_opt)
 
   if (pause_bkg) {
     SDL_SetSurfaceBlendMode(pause_bkg, SDL_BLENDMODE_NONE);
-    SDL_BlitSurface(pause_bkg, NULL, screen, NULL);
+    if (pause_bkg->w == screen->w && pause_bkg->h == screen->h)
+      SDL_BlitSurface(pause_bkg, NULL, screen, NULL);
+    else
+      SDL_BlitSurfaceScaled(pause_bkg, NULL, screen, NULL, SDL_SCALEMODE_LINEAR);
   }
 
   /* Well-spaced layout avoiding overlaps */

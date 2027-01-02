@@ -5,14 +5,12 @@
     <img src="fishy-.png" x="130" y="50">
     <img src="tux/stand-.png" x="100" y="330">
     <text color="#ffffff" x="142" y="63" size="22">F</text>
-    <text color="#FFFFFF" align="right" size="32">Help Tux Eat Fish!   </text>
-    <text color="#FFFFFF" align="right">Tux is very hungry! Eating  </text>
-    <text color="#FFFFFF" align="right">fish with  letters gives him  </text>
-    <text color="#FFFFFF" align="right">a  tummy  ache.  Help  Tux  </text>
-    <text color="#FFFFFF" align="right">eat   fish  by  pressing  the  </text>
-    <text color="#FFFFFF" align="right">letters  on the  fish making  </text>
-    <text color="#FFFFFF" align="right">them  go  away  so he  can  </text>
-    <text color="#FFFFFF" align="right">eat them all!                          </text>
+    <text color="#FFFFFF" align="right" size="24">ടക്സിനെ സഹായിക്കൂ!   </text>
+    <text color="#FFFFFF" align="right" size="16">ടക്സിന് നല്ല വിശപ്പുണ്ട്! അക്ഷരമുള്ള  </text>
+    <text color="#FFFFFF" align="right" size="16">മത്സ്യം കഴിച്ചാൽ വയറുവേദന വരും.  </text>
+    <text color="#FFFFFF" align="right" size="16">മത്സ്യത്തിലെ അക്ഷരങ്ങൾ ടൈപ്പ് ചെയ്ത്  </text>
+    <text color="#FFFFFF" align="right" size="16">അവയെ മാറ്റാൻ ടക്സിനെ സഹായിക്കൂ,  </text>
+    <text color="#FFFFFF" align="right" size="16">അങ്ങനെ ടക്സിന് അവയെല്ലാം കഴിക്കാം!  </text>
    </page>
   <page>
     <img src="tutor-alpha2.png" x="98" y="64">
@@ -182,7 +180,7 @@
     <img src="insert1.png" x="126" y="41">
     <img src="fishy-.png" x="130" y="106">
     <text color="#ffffff" x="142" y="119" size="22">F</text>
-    <text color="#ffffff" x="230" y="370" size="22">Press Space to Continue!</text>
+    <text color="#ffffff" x="170" y="370" size="20">തുടരാൻ സ്പേസ് ബാർ അമർത്തുക!</text>
   </page>
    <waitforinput/>
   </page></lesson>

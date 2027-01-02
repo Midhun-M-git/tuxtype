@@ -428,6 +428,17 @@ int PlayCascade(int diflevel)
       /* --- Poll input queue, get keyboard info --- */
       while (SDL_PollEvent(&event))
       {
+        if (HandleWindowResizeEvent(&event))
+        {
+          stop_tts_announcer();
+          ResetBlitQueue();
+          DrawBackground();
+          ResetObjects();
+          SDL_SetAtomicInt(&tts_announcer_switch, 1);
+          if (!tts_announcer_thread)
+            tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
+          continue;
+        }
         if ( event.type == SDL_EVENT_QUIT )
         {
           exit(0); /* FIXME does memory get cleaned up properly if we do this? */
@@ -870,11 +881,11 @@ static int check_word( int f ) {
 	WaitFrame: wait for the next frame
 ***************************************/
 void WaitFrame(void) {
-	static Uint32  next_tick = 0;
-	Uint32         this_tick = SDL_GetTicks();
+	static Uint64  next_tick = 0;
+	Uint64         this_tick = SDL_GetTicks();
 
 	if (this_tick < next_tick)
-		SDL_Delay(next_tick - this_tick);
+		SDL_Delay((Uint32)(next_tick - this_tick));
 
 	next_tick = this_tick + (1000 / FRAMES_PER_SEC);
 }

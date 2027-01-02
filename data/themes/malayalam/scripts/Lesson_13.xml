@@ -9,39 +9,39 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്നത് </text>
    <text align="center">കൂട്ടക്ഷരങ്ങളാണ്.</text>
    <text color="#00ffff" align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="98" y="282">ോ</text>
-   <text color="#ffff00" x="141" y="282">േ</text>
-   <text color="#ffff00" x="181" y="282">്</text>
-   <text color="#ffff00" x="220" y="282">ി</text>
-   <text color="#ffff00" x="338" y="282">ര</text>
-   <text color="#ffff00" x="378" y="282">ക</text>
-   <text color="#ffff00" x="418" y="282">ത</text>
-   <text color="#ffff00" x="458" y="282">ച</text>
-   <text color="#ffff00" x="260" y="280">ു</text>
-   <text color="#ffff00" x="300" y="280">പ</text>
-   <text color="#ffff00" x="495" y="280">ട</text>
-   <text color="#ffff00" x="80"  y="250">ൌ</text>
-   <text color="#ffff00" x="120" y="250">ൈ</text>
-   <text color="#ffff00" x="165" y="250">ാ</text>
-   <text color="#ffff00" x="205" y="250">ീ</text>
-   <text color="#ffff00" x="325" y="250">ഹ</text>
-   <text color="#ffff00" x="365" y="250">ഗ</text>
-   <text color="#ffff00" x="405" y="250">ദ</text>
-   <text color="#ffff00" x="443" y="250">ജ</text>
-   <text color="#ffff00" x="30" y="215">ൊ</text>
-   <text color="#ffff00" x="250" y="250">ൂ</text>
-   <text color="#ffff00" x="290" y="250">ബ</text>
-   <text color="#ffff00" x="480" y="250">ഡ</text>
-   <text color="#ffff00" x="235" y="325">ന</text>
-   <text color="#ffff00" x="270" y="325">വ</text>
-   <text color="#ffff00" x="308" y="325">ല</text>
-   <text color="#ffff00" x="346" y="325">സ</text>
-   <text color="#ffff00" x="115" y="325">െ</text>
-   <text color="#ffff00" x="156" y="325">ം</text>
-   <text color="#ffff00" x="197" y="325">മ</text>
-   <text color="#ffff00" x="390" y="322">,</text>
-   <text color="#ffff00" x="428" y="322">.</text>
-   <text color="#ffff00" x="463" y="325">യ</text>
+   <text color="#000000" size="16" x="87" y="264">ോ</text>
+   <text color="#000000" size="16" x="117" y="264">േ</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="178" y="264">ി</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="299" y="264">ക</text>
+   <text color="#000000" size="16" x="330" y="264">ത</text>
+   <text color="#000000" size="16" x="360" y="264">ച</text>
+   <text color="#000000" size="16" x="208" y="264">ു</text>
+   <text color="#000000" size="16" x="239" y="264">പ</text>
+   <text color="#000000" size="16" x="391" y="264">ട</text>
+   <text color="#000000" size="16" x="77" y="234">ൌ</text>
+   <text color="#000000" size="16" x="107" y="234">ൈ</text>
+   <text color="#000000" size="16" x="138" y="234">ാ</text>
+   <text color="#000000" size="16" x="168" y="234">ീ</text>
+   <text color="#000000" size="16" x="259" y="234">ഹ</text>
+   <text color="#000000" size="16" x="289" y="234">ഗ</text>
+   <text color="#000000" size="16" x="320" y="234">ദ</text>
+   <text color="#000000" size="16" x="350" y="234">ജ</text>
+   <text color="#000000" size="16" x="36" y="206">ൊ</text>
+   <text color="#000000" size="16" x="198" y="234">ൂ</text>
+   <text color="#000000" size="16" x="229" y="234">ബ</text>
+   <text color="#000000" size="16" x="380" y="234">ഡ</text>
+   <text color="#000000" size="16" x="187" y="294">ന</text>
+   <text color="#000000" size="16" x="217" y="294">വ</text>
+   <text color="#000000" size="16" x="247" y="294">ല</text>
+   <text color="#000000" size="16" x="278" y="294">സ</text>
+   <text color="#000000" size="16" x="96" y="294">െ</text>
+   <text color="#000000" size="16" x="126" y="294">ം</text>
+   <text color="#000000" size="16" x="156" y="294">മ</text>
+   <text color="#000000" size="16" x="308" y="294">,</text>
+   <text color="#000000" size="16" x="339" y="294">.</text>
+   <text color="#000000" size="16" x="369" y="294">യ</text>
   <waitforchar/>
    <prac goal="15">പ്പ ക്ക ത്ത ച്ച ട്ട ത്ത ച്ച പ്പ ക്ക ട്ട</prac>
    <prac>ത്ത ച്ച ട്ട ത്ത ച്ച പ്പ ക്ക ച്ച ത്ത ട്ട</prac>
@@ -72,39 +72,39 @@
    <text align="center" y="20">അഭ്യാസം</text> 
    <text color="#ffff00" align="center" y="50">തത്ത കക്ക ചക്ക മനസ്സ് ലജ്ജ</text>
    <text color="#00ffff" align="center" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="98" y="282">ോ</text>
-   <text color="#ffff00" x="141" y="282">േ</text>
-   <text color="#ffff00" x="181" y="282">്</text>
-   <text color="#ffff00" x="220" y="282">ി</text>
-   <text color="#ffff00" x="338" y="282">ര</text>
-   <text color="#ffff00" x="378" y="282">ക</text>
-   <text color="#ffff00" x="418" y="282">ത</text>
-   <text color="#ffff00" x="458" y="282">ച</text>
-   <text color="#ffff00" x="260" y="280">ു</text>
-   <text color="#ffff00" x="300" y="280">പ</text>
-   <text color="#ffff00" x="495" y="280">ട</text>
-   <text color="#ffff00" x="80"  y="250">ൌ</text>
-   <text color="#ffff00" x="120" y="250">ൈ</text>
-   <text color="#ffff00" x="165" y="250">ാ</text>
-   <text color="#ffff00" x="205" y="250">ീ</text>
-   <text color="#ffff00" x="325" y="250">ഹ</text>
-   <text color="#ffff00" x="365" y="250">ഗ</text>
-   <text color="#ffff00" x="405" y="250">ദ</text>
-   <text color="#ffff00" x="443" y="250">ജ</text>
-   <text color="#ffff00" x="30" y="215">ൊ</text>
-   <text color="#ffff00" x="250" y="250">ൂ</text>
-   <text color="#ffff00" x="290" y="250">ബ</text>
-   <text color="#ffff00" x="480" y="250">ഡ</text>
-   <text color="#ffff00" x="235" y="325">ന</text>
-   <text color="#ffff00" x="270" y="325">വ</text>
-   <text color="#ffff00" x="308" y="325">ല</text>
-   <text color="#ffff00" x="346" y="325">സ</text>
-   <text color="#ffff00" x="115" y="325">െ</text>
-   <text color="#ffff00" x="156" y="325">ം</text>
-   <text color="#ffff00" x="197" y="325">മ</text>
-   <text color="#ffff00" x="390" y="322">,</text>
-   <text color="#ffff00" x="428" y="322">.</text>
-   <text color="#ffff00" x="463" y="325">യ</text>
+   <text color="#000000" size="16" x="87" y="264">ോ</text>
+   <text color="#000000" size="16" x="117" y="264">േ</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="178" y="264">ി</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="299" y="264">ക</text>
+   <text color="#000000" size="16" x="330" y="264">ത</text>
+   <text color="#000000" size="16" x="360" y="264">ച</text>
+   <text color="#000000" size="16" x="208" y="264">ു</text>
+   <text color="#000000" size="16" x="239" y="264">പ</text>
+   <text color="#000000" size="16" x="391" y="264">ട</text>
+   <text color="#000000" size="16" x="77" y="234">ൌ</text>
+   <text color="#000000" size="16" x="107" y="234">ൈ</text>
+   <text color="#000000" size="16" x="138" y="234">ാ</text>
+   <text color="#000000" size="16" x="168" y="234">ീ</text>
+   <text color="#000000" size="16" x="259" y="234">ഹ</text>
+   <text color="#000000" size="16" x="289" y="234">ഗ</text>
+   <text color="#000000" size="16" x="320" y="234">ദ</text>
+   <text color="#000000" size="16" x="350" y="234">ജ</text>
+   <text color="#000000" size="16" x="36" y="206">ൊ</text>
+   <text color="#000000" size="16" x="198" y="234">ൂ</text>
+   <text color="#000000" size="16" x="229" y="234">ബ</text>
+   <text color="#000000" size="16" x="380" y="234">ഡ</text>
+   <text color="#000000" size="16" x="187" y="294">ന</text>
+   <text color="#000000" size="16" x="217" y="294">വ</text>
+   <text color="#000000" size="16" x="247" y="294">ല</text>
+   <text color="#000000" size="16" x="278" y="294">സ</text>
+   <text color="#000000" size="16" x="96" y="294">െ</text>
+   <text color="#000000" size="16" x="126" y="294">ം</text>
+   <text color="#000000" size="16" x="156" y="294">മ</text>
+   <text color="#000000" size="16" x="308" y="294">,</text>
+   <text color="#000000" size="16" x="339" y="294">.</text>
+   <text color="#000000" size="16" x="369" y="294">യ</text>
    <waitforchar/>
    <prac>തത്ത കക്ക ചക്ക മനസ്സ് ലജ്ജ കപ്പ തൊപ്പി</prac>
    <prac>മമ്മി നിസ്സാരം കല്ല് പാട്ടം പല്ല് ചൊവ്വ പട്ടം</prac>

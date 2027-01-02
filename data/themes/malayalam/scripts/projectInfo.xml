@@ -2,67 +2,48 @@
   <page>
     <img src="line2.png" x="5" y="0"></img>
     <text size="6"></text>
-    <text size="18" align="center" color="#000000">Tuxtype Project Information Center</text>
+    <text size="18" align="center" color="#000000">ടക്സ് ടൈപ്പിംഗ് പ്രോജക്ട് വിവര കേന്ദ്രം</text>
     <text size="6" align="center"></text>
-    <text size="14" align="center">Please visit one of the Tuxtype discussion forums at: </text>
-    <text size="16" align="center">http://tuxtype.sf.net/forums</text>
-    <text size="16" align="center">mailto://tuxtype-dev@tux4kids.net or irc://freenode/#tux4kids</text>
+    <text size="14" align="center">ടക്സ് ടൈപ്പ് ചർച്ചാ വേദികൾ ഇവിടെ സന്ദർശിക്കൂ:</text>
+    <text size="15" align="center">http://tuxtype.sf.net/forums</text>
+    <text size="14" align="center">mailto://tuxtype-dev@tux4kids.net | irc://freenode/#tux4kids</text>
     <text size="6" align="center"></text>
-    <text size="16" align="center">Tuxtype is brought to you by the good people of tux4kids. http://tux4kids.com</text>
+    <text size="14" align="center">tux4kids കൂട്ടായ്മയാണ് ടക്സ് ടൈപ്പ് നിർമ്മിച്ചത്: http://tux4kids.com</text>
     <text size="6" align="center"></text>
-    <text size="16" align="center">Our development Server is located at http://svn.tux4kids.net</text>
+    <text size="14" align="center">സോഴ്സ് കോഡ്: http://svn.tux4kids.net</text>
     <text size="6" align="center"></text>
-    <text size="16" align="center">Tutype was the brainchild of Sam Hart of the Univ of Arizona. It was then taken</text>
-    <text size="16" align="center">over by Jesse D. Andrews, from of the Univ. of KY.</text>
-    <text size="16" align="center">Many other people have contributed to Tuxtype please see the AUTHORS file.</text>
+    <text size="14" align="center">സാം ഹാർട്ട് ആരംഭിച്ച ടക്സ് ടൈപ്പ് പിന്നീട്</text>
+    <text size="14" align="center">ജെസ്സി ഡി. ആൻഡ്രൂസ് വികസിപ്പിച്ചു.</text>
+    <text size="14" align="center">മറ്റു സംഭാവന ചെയ്തവരെ AUTHORS ഫയലിൽ കാണാം.</text>
     <text size="4" align="center"></text>
-    <text size="32" align="center" color="#ff003f">BUGS:</text>
-    <text size="16" align="center">Please report any bugs you find or any suggestions you have</text>
-    <text size="16" align="center">to any of the discussion forums listed above.</text>
+    <text size="24" align="center" color="#ff003f">പിഴവുകൾ (BUGS):</text>
+    <text size="14" align="center">നിർദ്ദേശങ്ങളും പിഴവുകളും മുകളിലെ വേദികളിൽ അറിയിക്കൂ.</text>
     <text size="4" align="center"></text>
-    <text size="22" align="center" color="#ff7f3f">Tuxtype is GPL licensed Free software.</text>
-    <text size="22" align="center" color="#ff7f3f">Please see the COPYING file</text>
-    <text size="22" align="center" color="#000000">Hit SPACE to CONTINUE!!!</text>
-  <waitforinput/>
-</page>
-  <page>
-    <text size="14" align="center"></text>
-    <text size="24" align="center" color="#ffdf00">SDL3 Edition & Accessibility Info</text>
-    <text size="14" align="center">Developed under Zendalona (https://zendalona.com/)</text>
-    <text size="8" align="center"></text>
-    <text size="16" align="center">Midhun M (mmidhun781@gmail.com)</text>
-    <text size="14" align="center">SDL3 migration, TTS Toggle (F5), Braille Toggle (F9), Cross-platform Builds</text>
-    <text size="8" align="center"></text>
-    <text size="16" align="center">Bholu Kumar D (bholukumar3352@gmail.com)</text>
-    <text size="14" align="center">SDL3 migration co-developer, TTS Toggle (F5), Braille Toggle (F9)</text>
-    <text size="8" align="center"></text>
-    <text size="16" align="center">Mentored by:</text>
-    <text size="14" align="center">Nalin Sathyan (Nalin.x.Linux@gmail.com) - Founder, Zendalona</text>
-    <text size="14" align="center">Mukundhan Annamalai</text>
-    <text size="14" align="center">Deepak Aggarwal (deepak.aggarwal9@gmail.com)</text>
-    <text size="8" align="center"></text>
-    <text size="16" align="center">Testers:</text>
-    <text size="14" align="center">Bholu Kumar D, Haritha D, Dharshin R</text>
-    <text size="8" align="center"></text>
-    <text size="22" align="center" color="#000000">Hit SPACE to CONTINUE!!!</text>
-  <waitforinput/>
+    <text size="18" align="center" color="#ff7f3f">ടക്സ് ടൈപ്പ് GPL ലൈസൻസുള്ള സ്വതന്ത്ര സോഫ്റ്റ്‌വെയറാണ്.</text>
+    <text size="16" align="center" color="#ff7f3f">ദയവായി COPYING ഫയൽ കാണുക</text>
+    <text size="18" align="center" color="#000000">തുടരാൻ സ്പേസ് ബാർ അമർത്തുക!</text>
+    <waitforinput/>
   </page>
   <page>
-    <text size="14" align="center"></text>
-    <text size="24" align="center">Scripting How-to</text>
-    <text size="14" align="center">Some one please insert one here and send it to:</text>
-    <text size="14" align="center">carndt@macksrecycling.com</text>
-    <text size="140" align="center"></text>
-    <text size="22" align="center" color="#000000">Hit SPACE to CONTINUE!!!</text>
-<waitforinput/>
+    <text size="10" align="center"></text>
+    <text size="20" align="center" color="#ffdf00">SDL3 പതിപ്പും ആക്സസിബിലിറ്റി വിവരങ്ങളും</text>
+    <text size="14" align="center">Zendalona-ക്ക് കീഴിൽ വികസിപ്പിച്ചത് (https://zendalona.com/)</text>
+    <text size="8" align="center"></text>
+    <text size="15" align="center">Midhun M (mmidhun781@gmail.com)</text>
+    <text size="13" align="center">SDL3 മാറ്റം, ശബ്ദ സഹായം (F5), ബ്രെയ്‌ലി (F9), ക്രോസ്-പ്ലാറ്റ്ഫോം ബിൽഡുകൾ</text>
+    <text size="8" align="center"></text>
+    <text size="15" align="center">Bholu Kumar D (bholukumar3352@gmail.com)</text>
+    <text size="13" align="center">SDL3 സഹ-വികസനം, ശബ്ദ സഹായം (F5), ബ്രെയ്‌ലി (F9)</text>
+    <text size="8" align="center"></text>
+    <text size="14" align="center">മാർഗ്ഗനിർദ്ദേശം:</text>
+    <text size="13" align="center">Nalin Sathyan (Nalin.x.Linux@gmail.com) - Founder, Zendalona</text>
+    <text size="13" align="center">Mukundhan Annamalai</text>
+    <text size="13" align="center">Deepak Aggarwal (deepak.aggarwal9@gmail.com)</text>
+    <text size="8" align="center"></text>
+    <text size="14" align="center">പരിശോധകർ:</text>
+    <text size="13" align="center">Bholu Kumar D, Haritha D, Dharshin R</text>
+    <text size="8" align="center"></text>
+    <text size="18" align="center" color="#000000">തുടരാൻ സ്പേസ് ബാർ അമർത്തുക!</text>
+    <waitforinput/>
   </page>
-  <page>
-    <text size="14" align="center"></text>
-    <text size="14" align="center">Theming How-to</text>
-    <text size="14" align="center">Someone please write them and send them to:</text>
-    <text size="14" align="center">carndt@macksrecycling.com</text>
-    <text size="140" align="center"></text>
-    <text size="22" align="center" color="#000000">Hit SPACE to CONTINUE!!!</text>
- <waitforinput/>
- </page>
 </script>

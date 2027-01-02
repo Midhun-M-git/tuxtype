@@ -9,9 +9,9 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍</text>
    <text align="center">ു പ ട</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="260" y="280">ു</text>
-   <text color="#ffffff" x="300" y="280">പ</text>
-   <text color="#ffffff" x="495" y="280">ട</text>
+   <text color="#000000" size="16" x="208" y="264">ു</text>
+   <text color="#000000" size="16" x="239" y="264">പ</text>
+   <text color="#000000" size="16" x="391" y="264">ട</text>
   <waitforchar/>
    <prac goal="15">ുപ ുപ ുപ ുപ ുപ ടട ുപട</prac>
    <prac>ുപ ുപ ുപ ുപ ുപ ടട ുപട</prac>
@@ -41,9 +41,9 @@
    <text align="center">See how fast you are at this one!</text>   
    <text align="center">പട പുട ടുപ പുടുു ടുപു</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="260" y="280">ു</text>
-   <text color="#ffffff" x="300" y="280">പ</text>
-   <text color="#ffffff" x="495" y="280">ട</text>
+   <text color="#000000" size="16" x="208" y="264">ു</text>
+   <text color="#000000" size="16" x="239" y="264">പ</text>
+   <text color="#000000" size="16" x="391" y="264">ട</text>
   <waitforchar/>
    <prac>പട പുട ടുപ പുടുു ടുപു പട പുട ടുപ പുടുു ടുപു</prac>
    <prac>പട പുട ടുപ പുടുു ടുപു പട പുട ടുപ പുടുു ടുപു</prac>

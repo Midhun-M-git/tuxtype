@@ -9,14 +9,14 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍</text>
    <text align="center"> ോ േ ് ി ര ക ത ച</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="98" y="282">ോ</text>
-   <text color="#ffffff" x="141" y="282">േ</text>
-   <text color="#ffffff" x="181" y="282">്</text>
-   <text color="#ffffff" x="220" y="282">ി</text>
-   <text color="#ffffff" x="338" y="282">ര</text>
-   <text color="#ffffff" x="378" y="282">ക</text>
-   <text color="#ffffff" x="418" y="282">ത</text>
-   <text color="#ffffff" x="458" y="282">ച</text>
+   <text color="#000000" size="16" x="87" y="264">ോ</text>
+   <text color="#000000" size="16" x="117" y="264">േ</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="178" y="264">ി</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="299" y="264">ക</text>
+   <text color="#000000" size="16" x="330" y="264">ത</text>
+   <text color="#000000" size="16" x="360" y="264">ച</text>
   <waitforchar/>
    <prac goal="15">ോേ്ിരകതച ോേ്ിരകതച ോേ്ിരകതച</prac>
    <prac>ോേ്ിരകതച ോേ്ിരകതച ോേ്ിരകതച</prac>
@@ -46,14 +46,14 @@
    <text align="center">See how fast you are at this one!</text>   
    <text align="center">കര തിര ചേര കര ചേര് ചോര</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#ffffff" x="98" y="282">ോ</text>
-   <text color="#ffffff" x="141" y="282">േ</text>
-   <text color="#ffffff" x="181" y="282">്</text>
-   <text color="#ffffff" x="220" y="282">ി</text>
-   <text color="#ffffff" x="338" y="282">ര</text>
-   <text color="#ffffff" x="378" y="282">ക</text>
-   <text color="#ffffff" x="418" y="282">ത</text>
-   <text color="#ffffff" x="458" y="282">ച</text>
+   <text color="#000000" size="16" x="87" y="264">ോ</text>
+   <text color="#000000" size="16" x="117" y="264">േ</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="178" y="264">ി</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="299" y="264">ക</text>
+   <text color="#000000" size="16" x="330" y="264">ത</text>
+   <text color="#000000" size="16" x="360" y="264">ച</text>
    <waitforchar/>
    <prac>കര തിര ചേര കര ചേര് ചോര തിര ചേര ചകിരി ചേര്</prac>
    <prac>കര തിര ചേര കര ചേര് ചോര തിര ചേര ചകിരി ചേര്</prac>

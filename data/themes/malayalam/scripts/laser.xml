@@ -1,29 +1,17 @@
-<script title="Cascade Instructions" background="main_bkg.png">
+<script title="Comet Zap Instructions" background="main_bkg.png">
   <page>
-    <text align="center" size="32">Help Tux Eat Fish!</text>
-<waitforinput/>
- </page>
-  <page>
-    <text align="center" size="32">Help Tux Eat Fish!</text>
-<waitforinput/>
- </page>
-  <page>
-    <text align="center" size="32">Help Tux Eat Fish!</text>
-<waitforinput/>
- </page>
-  <page>
-    <text align="center" size="32">Help Tux Eat Fish!</text>
-<waitforinput/>
- </page>
-  <page>
-    <text align="center" size="32">Help Tux Eat Fish!</text>
-<waitforinput/>
- </page>
-  <page>
-    <text>Tux is very hungry!  Eating fish with letters gives him a tummy ache.</text>
-    <text>Help Tux eat fish by pressing the letters on the fish making</text>
-    <text>them go away so he can eat all the 10 9 8 7 6 5 4 3 2 1 0</text>
- <waitforinput/>
- </page>
-</lesson>
-   
+    <text align="center" size="16"></text>
+    <text align="center" size="24">നഗരങ്ങളെ വാൽനക്ഷത്രങ്ങളിൽ നിന്ന് രക്ഷിക്കൂ!</text>
+    <text align="center" size="10"></text>
+    <text align="center" size="18">വാൽനക്ഷത്രങ്ങളിലെ അക്ഷരങ്ങൾ ടൈപ്പ് ചെയ്ത്</text>
+    <text align="center" size="18">ലേസർ ഉന്നം വയ്ക്കാൻ ടക്സിനെ സഹായിക്കൂ.</text>
+    <text align="center" size="18">വാൽനക്ഷത്രങ്ങൾ നിലത്ത് പതിക്കുന്നതിന് മുമ്പ്</text>
+    <text align="center" size="18">അവയെ നശിപ്പിക്കാൻ വേഗത്തിൽ ടൈപ്പ് ചെയ്യൂ.</text>
+    <text align="center" size="18">ഇടിച്ചാൽ നഗരത്തിന്റെ കവചം തകരും;</text>
+    <text align="center" size="18">വീണ്ടും ഇടിച്ചാൽ നഗരം നശിക്കും!</text>
+    <text align="center" size="18">എല്ലാ നഗരങ്ങളും നഷ്ടപ്പെട്ടാൽ കളി അവസാനിക്കും.</text>
+    <text align="center" size="16"></text>
+    <text align="center" color="#ffffff" size="20">തുടരാൻ സ്പേസ് ബാർ അമർത്തുക!</text>
+    <waitforinput/>
+  </page>
+</script>

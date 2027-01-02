@@ -33,8 +33,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "mysetenv.h"
 #include "braille.h"
 
-static SDL_Surface* win_bkgd = NULL;
-static SDL_Surface* fullscr_bkgd = NULL;
+static SDL_Surface* bkgd_orig = NULL;
+static SDL_Surface* scaled_bkgd = NULL;
 
 /* Local function prototypes: */
 #ifdef max
@@ -436,81 +436,105 @@ SDL_Surface* LoadImage(const char* datafile, int mode)
 
 
 
-/**********************
-LoadBothBkgds() : loads two scaled images: one for the user's native 
-resolution and one for 640x480 fullscreen. 
-Returns: the number of images that were scaled
-**********************/
+static SDL_Surface* scale_bkgd_for_screen(SDL_Surface* orig, SDL_Surface* scr)
+{
+  SDL_Surface* dst = NULL;
+
+  if (!orig || !scr || scr->w <= 0 || scr->h <= 0)
+    return NULL;
+
+  dst = SDL_CreateSurface(scr->w, scr->h, scr->format);
+  if (!dst)
+    return NULL;
+
+  SDL_SetSurfaceBlendMode(orig, SDL_BLENDMODE_NONE);
+  SDL_SetSurfaceBlendMode(dst, SDL_BLENDMODE_NONE);
+
+  if (!SDL_BlitSurfaceScaled(orig, NULL, dst, NULL, SDL_SCALEMODE_LINEAR))
+  {
+    SDL_Surface* fallback = zoom(orig, scr->w, scr->h);
+    SDL_FreeSurface(dst);
+    if (fallback)
+      SDL_SetSurfaceBlendMode(fallback, SDL_BLENDMODE_NONE);
+    return fallback;
+  }
+
+  return dst;
+}
+
 int LoadBothBkgds(const char* datafile)
 {
   int ret = 0;
-  SDL_Surface* orig = NULL;
-  
-  //Avoid memory leak in case something else already loaded:
+  SDL_Surface* scr = T4K_GetScreen();
+  if (!scr)
+    scr = screen;
+
   FreeBothBkgds();
 
   LOG("Entering LoadBothBkgds()\n");
 
-  orig = LoadImage(datafile, IMG_REGULAR);
-  if (!orig)
+  bkgd_orig = LoadImage(datafile, IMG_REGULAR);
+  if (!bkgd_orig)
     return 0;
 
-  DEBUGCODE
+  if (scr && scr->w > 0 && scr->h > 0)
   {
-     printf("Scaling %dx%d to: %dx%d, %dx%d\n", 
-           orig->w, orig->h, RES_X, RES_Y, fs_res_x, fs_res_y);
+    if (bkgd_orig->w == scr->w && bkgd_orig->h == scr->h && bkgd_orig->format == scr->format)
+    {
+      scaled_bkgd = bkgd_orig;
+    }
+    else
+    {
+      scaled_bkgd = scale_bkgd_for_screen(bkgd_orig, scr);
+      if (scaled_bkgd)
+        ret = 1;
+    }
   }
 
-  if (orig->w == RES_X && orig->h == RES_Y)
-  {
-    win_bkgd = orig;
-  }
-  else
-  {
-    win_bkgd = zoom(orig, RES_X, RES_Y);
-    ++ret;
-  }
-  
-  if (orig->w == fs_res_x && orig->h == fs_res_y)
-  {
-    fullscr_bkgd = orig;
-  }
-  else
-  {
-    fullscr_bkgd = zoom(orig, fs_res_x, fs_res_y);
-    ++ret;
-  }
-  
-  if (ret == 2) //orig won't be used at all
-    SDL_FreeSurface(orig);
-    
-  DEBUGCODE
-  {
-    printf("%d images scaled\nLeaving LoadBothBkgds()\n", ret);
-  }
   return ret;
 }
 
 
 SDL_Surface* CurrentBkgd(void)
 {
-  if (!screen)
+  SDL_Surface* scr = T4K_GetScreen();
+  if (!scr)
+    scr = screen;
+  if (!scr)
     return NULL;
-  if (settings.fullscreen || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)))
-    return fullscr_bkgd;
-  else
-    return win_bkgd;
+
+  if (!bkgd_orig)
+    return scaled_bkgd;
+
+  if (!scaled_bkgd || scaled_bkgd->w != scr->w || scaled_bkgd->h != scr->h ||
+      scaled_bkgd->format != scr->format)
+  {
+    SDL_Surface* new_scaled = NULL;
+    if (bkgd_orig->w == scr->w && bkgd_orig->h == scr->h && bkgd_orig->format == scr->format)
+      new_scaled = bkgd_orig;
+    else
+      new_scaled = scale_bkgd_for_screen(bkgd_orig, scr);
+
+    if (new_scaled)
+    {
+      if (scaled_bkgd && scaled_bkgd != bkgd_orig)
+        SDL_FreeSurface(scaled_bkgd);
+      scaled_bkgd = new_scaled;
+    }
+  }
+
+  return scaled_bkgd ? scaled_bkgd : bkgd_orig;
 }
 
 void FreeBothBkgds(void)
 {
-  if (fullscr_bkgd && fullscr_bkgd != win_bkgd)
-    SDL_FreeSurface(fullscr_bkgd);
-  fullscr_bkgd = NULL;
+  if (scaled_bkgd && scaled_bkgd != bkgd_orig)
+    SDL_FreeSurface(scaled_bkgd);
+  scaled_bkgd = NULL;
 
-  if (win_bkgd)
-    SDL_FreeSurface(win_bkgd);
-  win_bkgd = NULL;
+  if (bkgd_orig)
+    SDL_FreeSurface(bkgd_orig);
+  bkgd_orig = NULL;
 }
 
 

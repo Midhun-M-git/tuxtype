@@ -52,6 +52,7 @@ void ChooseTheme(void)
   int stop = 0;
   int loc = 0;
   int old_loc = 1;
+  int redraw = 1;
 
   int themes = 1;
   int i;
@@ -172,7 +173,13 @@ void ChooseTheme(void)
 
   while (!stop)
   {
-    while (SDL_PollEvent(&event)) 
+    while (SDL_PollEvent(&event))
+    {
+      if (HandleWindowResizeEvent(&event))
+      {
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -288,19 +295,55 @@ void ChooseTheme(void)
 
           if (event.key.key == SDLK_F9)
             ToggleBraille();
+          if (event.key.key == SDLK_F10)
+          {
+            SwitchScreenMode();
+            redraw = 1;
+          }
         }
+    }
 
-    if (old_loc != loc)
+    if (old_loc != loc || redraw)
     {
       int start;
+      int list_cx;
+      int row_step;
+
+      if (!screen)
+        break;
+
+      list_cx = screen->w / 4;
+      row_step = (screen->h - 140) / 8;
+      if (row_step < 44) row_step = 44;
+      if (row_step > 72) row_step = 72;
+
+      worldRect.x = screen->w * 3 / 4 - world->w / 2;
+      if (worldRect.x + world->w > screen->w - 16)
+        worldRect.x = screen->w - world->w - 16;
+      if (worldRect.x < 0)
+        worldRect.x = 0;
+      worldRect.w = world->w;
+      worldRect.y = screen->h / 12;
+      worldRect.h = world->h;
+
+      leftRect.x = list_cx - 80 - (leftRect.w / 2);
+      leftRect.y = screen->h - 60;
+      rightRect.x = list_cx + 80 - (rightRect.w / 2);
+      rightRect.y = screen->h - 60;
+
+      for (i = 0; i < 8; i++)
+        titleRects[i].y = 30 + i * row_step;
 
       SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
       SDL_BlitSurface( world, NULL, screen, &worldRect );
 
-      if (loc)
-        SetupPaths(themePaths[loc]);
-      else
-        SetupPaths(NULL);
+      if (old_loc != loc)
+      {
+        if (loc)
+          SetupPaths(themePaths[loc]);
+        else
+          SetupPaths(NULL);
+      }
 
       map = LoadImage( "map.png", IMG_ALPHA|IMG_NOT_REQUIRED );
       if (map)
@@ -312,8 +355,8 @@ void ChooseTheme(void)
       photo = LoadImage( "photo.png", IMG_ALPHA|IMG_NOT_REQUIRED );
       if (photo)
       {
-        photoRect.x = 480 - (photo->w/2);
-        photoRect.y = 250;
+        photoRect.x = screen->w * 3 / 4 - (photo->w / 2);
+        photoRect.y = screen->h / 2;
         photoRect.w = photo->w;
         photoRect.h = photo->h;
         SDL_BlitSurface( photo, NULL, screen, &photoRect );
@@ -324,14 +367,17 @@ void ChooseTheme(void)
 
       for (i = start; i<MIN(start+8,themes); i++)
       {
-        titleRects[i%8].x = 160 - (titles[i]->w/2);
+        titleRects[i%8].x = list_cx - (titles[i]->w/2);
 
         if (i == loc){
           SDL_BlitSurface(select[loc], NULL, screen, &titleRects[i%8]);
-		  if (loc != 0)
-			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",themeNames[loc]);
-		  else
-		    T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"English");
+		  if (old_loc != loc)
+		  {
+		    if (loc != 0)
+		      T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",themeNames[loc]);
+		    else
+		      T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"English");
+		  }
 	     }
 	     else
 	     SDL_BlitSurface(titles[i], NULL, screen, &titleRects[i%8]);
@@ -345,6 +391,7 @@ void ChooseTheme(void)
         SDL_BlitSurface( right, NULL, screen, &rightRect );
 
       T4K_PresentScreen();
+      redraw = 0;
     }
     SDL_Delay(40);
     old_loc = loc;
@@ -361,5 +408,6 @@ void ChooseTheme(void)
   SDL_FreeSurface(world);
   SDL_FreeSurface(left);
   SDL_FreeSurface(right);
+  FreeBothBkgds();
 
 }

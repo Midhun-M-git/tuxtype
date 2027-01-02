@@ -311,3 +311,48 @@ msgstr "ടെക്സ്റ്റ്-ടു-സ്പീച്ച് നിർ
 
 msgid "Lesson %d"
 msgstr "പാഠം %d"
+
+msgid "Press a key for dots 1-6. Tab/Arrows move, Enter activates, Esc cancels."
+msgstr "1-6 ഡോട്ടുകൾക്കായി ഒരു കീ അമർത്തുക. Tab/ആരോ നീങ്ങും, Enter പ്രവർത്തിക്കും, Esc റദ്ദാക്കും."
+
+msgid "Press a key for dots 1-6. Tab or arrows move, Enter saves, Esc cancels."
+msgstr "1-6 ഡോട്ടുകൾക്കായി ഒരു കീ അമർത്തുക. Tab അല്ലെങ്കിൽ ആരോ നീങ്ങും, Enter സേവ് ചെയ്യും, Esc റദ്ദാക്കും."
+
+msgid "Dot %d key: %c"
+msgstr "ഡോട്ട് %d കീ: %c"
+
+msgid "Dot %d (default %c):  [ %c ]"
+msgstr "ഡോട്ട് %d (സാധാരണ %c):  [ %c ]"
+
+msgid "Key %c is already used for dot %d."
+msgstr "%c എന്ന കീ ഡോട്ട് %d-ന് ഉപയോഗിക്കുന്നു."
+
+msgid "Dot %d set to %c."
+msgstr "ഡോട്ട് %d-ന് %c സജ്ജമാക്കി."
+
+msgid "Save"
+msgstr "സേവ്"
+
+msgid "Reset"
+msgstr "പുനഃസജ്ജമാക്കുക"
+
+msgid "Cancel"
+msgstr "റദ്ദാക്കുക"
+
+msgid "Reset to default keys: F D S J K L."
+msgstr "സാധാരണ കീകളിലേക്ക് മാറ്റി: F D S J K L."
+
+msgid "Braille keys saved."
+msgstr "ബ്രെയ്‌ലി കീകൾ സേവ് ചെയ്തു."
+
+msgid "Cancelled."
+msgstr "റദ്ദാക്കി."
+
+msgid "Help Tux Eat Fish!"
+msgstr "ടക്സിനെ സഹായിക്കൂ!"
+
+msgid "Press Space to Continue!"
+msgstr "തുടരാൻ സ്പേസ് ബാർ അമർത്തുക!"
+
+msgid "Save The Cities From Falling Comets!"
+msgstr "നഗരങ്ങളെ വാൽനക്ഷത്രങ്ങളിൽ നിന്ന് രക്ഷിക്കൂ!"

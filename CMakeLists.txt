@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.5)
 
 set(PACKAGE_NAME "tuxtype")
-set(PACKAGE_VERSION "3.0.1")
+set(PACKAGE_VERSION "3.1.0")
 set(APP_NAME "TuxType")
 project(${APP_NAME})
 

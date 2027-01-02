@@ -323,6 +323,8 @@ void SetupBrailleKeys(void)
     SDL_Surface *btn_img = NULL;
     SDL_Surface *title_surf = NULL;
     SDL_Surface *inst_surf = NULL;
+    int last_w = -1;
+    int last_h = -1;
 
     if (!surf_screen)
         return;
@@ -342,8 +344,6 @@ void SetupBrailleKeys(void)
 
     LoadBothBkgds("title/menu_bkg.jpg");
     btn_img = LoadImage("wordlist_button.png", IMG_ALPHA);
-    title_surf = BlackOutline(_("Setup Braille Keys"), 24, &yellow);
-    inst_surf = BlackOutline(_("Press a key for dots 1-6. Tab/Arrows move, Enter activates, Esc cancels."), 13, &white);
 
     memset(dot_rects, 0, sizeof(dot_rects));
     memset(btn_rects, 0, sizeof(btn_rects));
@@ -361,6 +361,12 @@ void SetupBrailleKeys(void)
     {
         while (SDL_PollEvent(&ev))
         {
+            if (HandleWindowResizeEvent(&ev))
+            {
+                surf_screen = T4K_GetScreen();
+                redraw = 1;
+                continue;
+            }
             switch (ev.type)
             {
                 case SDL_EVENT_QUIT:
@@ -427,6 +433,13 @@ void SetupBrailleKeys(void)
                     if (key == SDLK_F9)
                     {
                         ToggleBraille();
+                        break;
+                    }
+                    if (key == SDLK_F10)
+                    {
+                        SwitchScreenMode();
+                        surf_screen = T4K_GetScreen();
+                        redraw = 1;
                         break;
                     }
                     if (key == SDLK_ESCAPE)
@@ -548,15 +561,51 @@ void SetupBrailleKeys(void)
             SDL_Rect r;
             int row_y;
             int row_step;
+            float scale_y;
+            int title_sz, inst_sz, row_sz, status_sz, btn_sz;
+            SDL_Surface *bkg;
 
             surf_screen = T4K_GetScreen();
-            if (CurrentBkgd())
-                SDL_BlitSurface(CurrentBkgd(), NULL, surf_screen, NULL);
+            if (!surf_screen)
+                break;
+
+            scale_y = (float)surf_screen->h / 480.0f;
+            if (scale_y < 1.0f) scale_y = 1.0f;
+            if (scale_y > 1.6f) scale_y = 1.6f;
+
+            title_sz  = (int)(24 * scale_y);
+            inst_sz   = (int)(13 * scale_y);
+            row_sz    = (int)(20 * scale_y);
+            status_sz = (int)(15 * scale_y);
+            btn_sz    = (int)(20 * scale_y);
+
+            if (surf_screen->w != last_w || surf_screen->h != last_h)
+            {
+                if (title_surf) { SDL_FreeSurface(title_surf); title_surf = NULL; }
+                if (inst_surf)  { SDL_FreeSurface(inst_surf);  inst_surf = NULL; }
+                title_surf = BlackOutline(_("Setup Braille Keys"), title_sz, &yellow);
+                inst_surf  = BlackOutline(_("Press a key for dots 1-6. Tab/Arrows move, Enter activates, Esc cancels."), inst_sz, &white);
+                last_w = surf_screen->w;
+                last_h = surf_screen->h;
+            }
+
+            bkg = CurrentBkgd();
+            if (bkg)
+            {
+                if (bkg->w == surf_screen->w && bkg->h == surf_screen->h)
+                    SDL_BlitSurface(bkg, NULL, surf_screen, NULL);
+                else
+                    SDL_BlitSurfaceScaled(bkg, NULL, surf_screen, NULL, SDL_SCALEMODE_LINEAR);
+            }
+            else
+            {
+                SDL_FillRect(surf_screen, NULL, SDL_MapSurfaceRGB(surf_screen, 0, 0, 0));
+            }
 
             if (title_surf)
             {
                 r.x = (surf_screen->w - title_surf->w) / 2;
-                r.y = 20;
+                r.y = (int)(20 * scale_y);
                 r.w = title_surf->w;
                 r.h = title_surf->h;
                 SDL_BlitSurface(title_surf, NULL, surf_screen, &r);
@@ -565,16 +614,21 @@ void SetupBrailleKeys(void)
             if (inst_surf)
             {
                 r.x = (surf_screen->w - inst_surf->w) / 2;
-                r.y = 60;
+                r.y = (int)(60 * scale_y);
                 r.w = inst_surf->w;
                 r.h = inst_surf->h;
                 SDL_BlitSurface(inst_surf, NULL, surf_screen, &r);
             }
 
-            row_step = (surf_screen->h - 210) / 6;
-            if (row_step < 34) row_step = 34;
-            if (row_step > 52) row_step = 52;
-            row_y = 100;
+            {
+                int top_margin = (int)(105 * scale_y);
+                int bottom_margin = (int)(125 * scale_y);
+                int avail = surf_screen->h - top_margin - bottom_margin;
+                row_step = avail / 6;
+                if (row_step < 34) row_step = 34;
+                if (row_step > 72) row_step = 72;
+                row_y = top_margin;
+            }
 
             for (i = 0; i < 6; i++)
             {
@@ -587,7 +641,7 @@ void SetupBrailleKeys(void)
 
                 snprintf(line_buf, sizeof(line_buf),
                          _("Dot %d (default %c):  [ %c ]"), i + 1, def_up, up);
-                row_surf = BlackOutline(line_buf, 20, (focus == i) ? &yellow : &white);
+                row_surf = BlackOutline(line_buf, row_sz, (focus == i) ? &yellow : &white);
                 if (row_surf)
                 {
                     dot_rects[i].x = (surf_screen->w - row_surf->w) / 2;
@@ -601,11 +655,11 @@ void SetupBrailleKeys(void)
 
             if (status_msg[0] != '\0')
             {
-                SDL_Surface *st_surf = BlackOutline(status_msg, 15, &yellow);
+                SDL_Surface *st_surf = BlackOutline(status_msg, status_sz, &yellow);
                 if (st_surf)
                 {
                     r.x = (surf_screen->w - st_surf->w) / 2;
-                    r.y = row_y + 6 * row_step + 4;
+                    r.y = row_y + 6 * row_step + (int)(6 * scale_y);
                     r.w = st_surf->w;
                     r.h = st_surf->h;
                     SDL_BlitSurface(st_surf, NULL, surf_screen, &r);
@@ -614,12 +668,21 @@ void SetupBrailleKeys(void)
             }
 
             {
-                int btn_y = surf_screen->h - 75;
-                int bw = btn_img ? btn_img->w : 140;
-                int bh = btn_img ? btn_img->h : 44;
-                int gap = 24;
+                int base_bw = 180;
+                int base_bh = 52;
+                int bw = (int)(base_bw * scale_y);
+                int bh = (int)(base_bh * scale_y);
+                int gap = (int)(24 * scale_y);
                 int total_w = 3 * bw + 2 * gap;
-                int start_x = (surf_screen->w - total_w) / 2;
+                int btn_y = surf_screen->h - bh - (int)(24 * scale_y);
+                int start_x;
+
+                if (total_w > surf_screen->w - 20)
+                {
+                    bw = (surf_screen->w - 20 - 2 * gap) / 3;
+                    total_w = 3 * bw + 2 * gap;
+                }
+                start_x = (surf_screen->w - total_w) / 2;
 
                 for (i = 0; i < 3; i++)
                 {
@@ -632,9 +695,9 @@ void SetupBrailleKeys(void)
                     btn_rects[i].h = bh;
 
                     if (btn_img)
-                        SDL_BlitSurface(btn_img, NULL, surf_screen, &btn_rects[i]);
+                        SDL_BlitSurfaceScaled(btn_img, NULL, surf_screen, &btn_rects[i], SDL_SCALEMODE_LINEAR);
 
-                    lbl = BlackOutline(btn_labels[i], 20, is_sel ? &yellow : &white);
+                    lbl = BlackOutline(btn_labels[i], btn_sz, is_sel ? &yellow : &white);
                     if (lbl)
                     {
                         r.x = btn_rects[i].x + (bw - lbl->w) / 2;
@@ -657,6 +720,7 @@ void SetupBrailleKeys(void)
     if (btn_img) SDL_FreeSurface(btn_img);
     if (title_surf) SDL_FreeSurface(title_surf);
     if (inst_surf) SDL_FreeSurface(inst_surf);
+    FreeBothBkgds();
 
     TuxInput_Resume(settings.braille != 0);
 }

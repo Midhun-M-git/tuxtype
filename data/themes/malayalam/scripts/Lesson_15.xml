@@ -11,13 +11,13 @@
    <text align="center" color="#ffff00">ര്‍  ന്‍  ല്‍  ള്‍  ണ്‍</text>
    <text align="center">ഉദാഹരണം- ര + ് + ] =ര്‍</text>
    <text color="#00ffff" align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="181" y="282">്</text>
-   <text color="#ffff00" x="338" y="282">ര</text>
-   <text color="#ffff00" x="235" y="325">ന</text>
-   <text color="#ffff00" x="305" y="330">ല</text>
-   <text color="#ffff00" x="320" y="317">ള</text>
-   <text color="#ffff00" x="197" y="325">ണ</text>
-   <text color="#ffff00" x="520" y="242">]</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="187" y="294">ന</text>
+   <text color="#000000" size="16" x="247" y="294">ല</text>
+   <text color="#000000" size="16" x="278" y="294">ള</text>
+   <text color="#000000" size="16" x="156" y="294">ണ</text>
+   <text color="#000000" size="16" x="411" y="234">]</text>
   <waitforchar/>
    <prac goal="15">ര്‍ ന്‍ ല്‍ ള്‍ ണ്‍ ല്‍ ള്‍ ണ്‍ ണ്‍</prac>
    <prac>ര്‍ ന്‍ ല്‍ ള്‍ ണ്‍ ണ്‍ ല്‍ ള്‍ ണ്‍ ര്‍</prac>
@@ -44,13 +44,13 @@
    <text align="center" y="20">അഭ്യാസം</text>
    <text color="#ffff00" align="center" y="50">കിണര്‍ മണ്‍ചട്ടി കവിള്‍ വെയില്‍</text>
    <text color="#00ffff" align="center" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="181" y="282">്</text>
-   <text color="#ffff00" x="338" y="282">ര</text>
-   <text color="#ffff00" x="235" y="325">ന</text>
-   <text color="#ffff00" x="305" y="330">ല</text>
-   <text color="#ffff00" x="320" y="317">ള</text>
-   <text color="#ffff00" x="197" y="325">ണ</text>
-   <text color="#ffff00" x="520" y="242">]</text>
+   <text color="#000000" size="16" x="148" y="264">്</text>
+   <text color="#000000" size="16" x="269" y="264">ര</text>
+   <text color="#000000" size="16" x="187" y="294">ന</text>
+   <text color="#000000" size="16" x="247" y="294">ല</text>
+   <text color="#000000" size="16" x="278" y="294">ള</text>
+   <text color="#000000" size="16" x="156" y="294">ണ</text>
+   <text color="#000000" size="16" x="411" y="234">]</text>
    <waitforchar/>
    <prac>കിണര്‍ മണ്‍ചട്ടി കവിള്‍ വെയില്‍ മീന്‍</prac>
    <prac>കവിള്‍ വെയില്‍ കവിള്‍ മണ്‍ചട്ടി കവിള്‍</prac>

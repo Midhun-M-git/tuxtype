@@ -227,6 +227,15 @@ int PlayLaserGame(int diff_level)
 		/* Handle any incoming events: */
      
 		while (SDL_PollEvent(&event) > 0) {
+			if (HandleWindowResizeEvent(&event)) {
+				stop_tts_announcer();
+				calc_city_pos();
+				recalc_comet_pos();
+				SDL_SetAtomicInt(&tts_announcer_switch, 1);
+				if (!tts_announcer_thread && gameover == 0)
+					tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", NULL);
+				continue;
+			}
 
 			if (event.type == SDL_EVENT_QUIT) {
 				/* Window close event - quit! */

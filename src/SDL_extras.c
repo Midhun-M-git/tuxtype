@@ -448,61 +448,63 @@ void DarkenScreen(Uint8 bits) {
   return;
 #endif
 
+  if (!screen || !screen->pixels || bits > 8)
+    return;
+
+  bool locked = SDL_LockSurface(screen);
   const SDL_PixelFormatDetails *fmt = SDL_GetPixelFormatDetails(screen->format);
   Uint32 rm = fmt ? fmt->Rmask : rmask;
   Uint32 gm = fmt ? fmt->Gmask : gmask;
   Uint32 bm = fmt ? fmt->Bmask : bmask;
+  Uint32 am = fmt ? fmt->Amask : amask;
   int x, y;
 
   /* (realistically, 1 and 2 are the only useful values) */
-  if (bits > 8)
-    return;
-
-  p = screen->pixels;
-
   for (y = 0; y < screen->h; y++) {
+    p = (void *)((Uint8 *)screen->pixels + y * screen->pitch);
     for (x = 0; x < screen->w; x++) {
       *p = (((*p & rm) >> bits) & rm) | (((*p & gm) >> bits) & gm) |
-           (((*p & bm) >> bits) & bm);
+           (((*p & bm) >> bits) & bm) | am;
       p++;
     }
   }
+  if (locked)
+    SDL_UnlockSurface(screen);
 }
 
 void SwitchScreenMode(void) {
-  Uint32 wflags = window ? SDL_GetWindowFlags(window) : 0;
-  int is_fs = (wflags & SDL_WINDOW_FULLSCREEN) != 0;
-
+  ResetBlitQueue();
+  T4K_SwitchScreenMode();
+  screen = T4K_GetScreen();
   if (window) {
-    if (!is_fs) {
-      SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN);
-      settings.fullscreen = 1;
-    } else {
-      SDL_SetWindowFullscreen(window, 0);
-      SDL_SetWindowSize(window, RES_X, RES_Y);
-      settings.fullscreen = 0;
+    Uint32 wflags = SDL_GetWindowFlags(window);
+    settings.fullscreen = (wflags & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0;
+  }
+}
+
+int HandleWindowResizeEvent(const SDL_Event *event) {
+  if (!event)
+    return 0;
+
+  if (event->type == SDL_EVENT_WINDOW_RESIZED ||
+      event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+      event->type == SDL_EVENT_WINDOW_RESTORED) {
+    SDL_Surface *old_scr = screen;
+    int old_w = old_scr ? old_scr->w : 0;
+    int old_h = old_scr ? old_scr->h : 0;
+
+    T4K_UpdateScreenSize();
+    screen = T4K_GetScreen();
+    if (window) {
+      Uint32 wflags = SDL_GetWindowFlags(window);
+      settings.fullscreen = (wflags & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0;
     }
+    if (screen && (screen != old_scr || screen->w != old_w || screen->h != old_h)) {
+      ResetBlitQueue();
+    }
+    return 1;
   }
-
-  int w = RES_X, h = RES_Y;
-  if (window) {
-    SDL_GetWindowSize(window, &w, &h);
-  }
-
-  if (screen)
-    SDL_DestroySurface(screen);
-
-  screen = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_ARGB8888);
-  if (screen == NULL) {
-    fprintf(stderr,
-            "\nError: I could not switch to %s mode.\n"
-            "The Simple DirectMedia error that occured was:\n"
-            "%s\n\n",
-            is_fs ? "windowed" : "fullscreen", SDL_GetError());
-  }
-  if (renderer && w > 0 && h > 0)
-    SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_STRETCH);
-  T4K_SetScreen(screen);
+  return 0;
 }
 
 int WaitForKeypress(void) {

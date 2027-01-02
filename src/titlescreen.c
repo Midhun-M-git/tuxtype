@@ -116,13 +116,13 @@ void set_current_bkg(SDL_Surface* new_bkg)
 {
     if (settings.fullscreen || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)))
     {
-        if(fs_bkg != NULL)
+        if (fs_bkg != NULL && fs_bkg != win_bkg)
             SDL_FreeSurface(fs_bkg);
         fs_bkg = new_bkg;
     }
     else
     {
-        if(win_bkg != NULL)
+        if (win_bkg != NULL && win_bkg != fs_bkg)
             SDL_FreeSurface(win_bkg);
         win_bkg = new_bkg;
     }
@@ -362,6 +362,9 @@ int RenderTitleScreen(void)
 {
     SDL_Surface* new_bkg = NULL;
 
+    if (!T4K_GetScreen())
+        return 0;
+
     if(curr_res_x != T4K_GetScreen()->w || curr_res_y != T4K_GetScreen()->h)
     {
         /* we need to rerender titlescreen items */
@@ -497,7 +500,7 @@ int RenderTitleScreen(void)
 int HandleTitleScreenEvents(SDL_Event* evt)
 {
     if (evt->type == SDL_EVENT_KEY_DOWN)
-        if (evt->key.key == SDLK_F10)
+        if (evt->key.key == SDLK_F10 && T4K_GetScreen())
             HandleTitleScreenResSwitch(T4K_GetScreen()->w, T4K_GetScreen()->h);
 
     return handle_easter_egg(evt);
@@ -508,7 +511,13 @@ int HandleTitleScreenEvents(SDL_Event* evt)
    */
 void HandleTitleScreenResSwitch(int new_w, int new_h)
 {
-    RenderTitleScreen();
+    (void)new_w;
+    (void)new_h;
+    screen = T4K_GetScreen();
+    if (window)
+        settings.fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0;
+    if (RenderTitleScreen())
+        DrawTitleScreen();
 }
 
 void InvalidateTitleScreen(void)
@@ -554,9 +563,10 @@ void HandleTitleScreenAnimations_Reset(bool reset)
     }
 
     if (egg_active && egg) { //if we need to, draw the egg cursor
-        //who knows why GetMouseState() doesn't take Sint16's...
-        SDL_GetMouseState((int*)(&cursor.x), (int*)(&cursor.y));
-        cursor.x -= egg->w / 2; //center vertically
+        float mx = 0.0f, my = 0.0f;
+        SDL_GetMouseState(&mx, &my);
+        cursor.x = (int)mx - egg->w / 2;
+        cursor.y = (int)my;
         SDL_BlitSurface(egg, NULL, T4K_GetScreen(), &cursor);
         T4K_UpdateRect(T4K_GetScreen(), &cursor);
     }

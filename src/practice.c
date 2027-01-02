@@ -422,6 +422,15 @@ int Phrases(wchar_t* pphrase )
       wchar_t typed_chars[64];
       size_t typed_count = 0;
 
+      if (HandleWindowResizeEvent(&event))
+      {
+        recalc_positions();
+        create_labels();
+        TuxInput_SetInputArea(&user_text_rect);
+        state = 1;
+        continue;
+      }
+
       if (event.type == SDL_EVENT_QUIT)
       {
         quit = 1;
@@ -941,8 +950,12 @@ int Phrases(wchar_t* pphrase )
 static void calc_font_sizes(void)
 {
   fontsize = (screen->h)/28;
-  medfontsize = fontsize * 1.5;
+  if (fontsize < 10) fontsize = 10;
+  if (fontsize > 72) fontsize = 72;
+  medfontsize = (int)(fontsize * 1.5);
+  if (medfontsize > 72) medfontsize = 72;
   bigfontsize = fontsize * 4;
+  if (bigfontsize > 72) bigfontsize = 72;
 }
 
 static int practice_load_media(void)

@@ -150,6 +150,7 @@ int XMLLesson(void)
   int stop = 0;
   int loc = 0;
   int old_loc = 1;
+  int redraw = 1;
   int found = 0;
 
 
@@ -349,6 +350,15 @@ int XMLLesson(void)
   {
     while (SDL_PollEvent(&event))
     {
+      if (HandleWindowResizeEvent(&event))
+      {
+        leftRect.x = T4K_GetScreen()->w/2 - 80 - (leftRect.w/2);
+        leftRect.y = T4K_GetScreen()->h - 50;
+        rightRect.x = T4K_GetScreen()->w/2 + 80 - (rightRect.w/2);
+        rightRect.y = T4K_GetScreen()->h - 50;
+        redraw = 1;
+        continue;
+      }
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
@@ -474,11 +484,20 @@ int XMLLesson(void)
 
           if (event.key.key == SDLK_F9)
             ToggleBraille();
+          if (event.key.key == SDLK_F10)
+          {
+            SwitchScreenMode();
+            leftRect.x = T4K_GetScreen()->w/2 - 80 - (leftRect.w/2);
+            leftRect.y = T4K_GetScreen()->h - 50;
+            rightRect.x = T4K_GetScreen()->w/2 + 80 - (rightRect.w/2);
+            rightRect.y = T4K_GetScreen()->h - 50;
+            redraw = 1;
+          }
       }
     }
 
-    /* Redraw if we have changed location: */
-    if (old_loc != loc)
+    /* Redraw if we have changed location or resized: */
+    if (old_loc != loc || redraw)
     {
       int start;
 
@@ -493,7 +512,8 @@ int XMLLesson(void)
         if (i == loc && select[loc])
         {   /* Draw selected text in yellow:  */
           SDL_BlitSurface(select[loc], NULL, T4K_GetScreen(), &titleRects[i%8]);
-		  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",script_display_names[loc]);
+		  if (old_loc != loc)
+		    T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",script_display_names[loc]);
         }
         else if (titles[i])
         {            /* Draw unselected text in white: */
@@ -509,6 +529,7 @@ int XMLLesson(void)
         SDL_BlitSurface(right, NULL, T4K_GetScreen(), &rightRect);
 
       T4K_PresentScreen();
+      redraw = 0;
     }
 
     SDL_Delay(40);
@@ -1216,11 +1237,67 @@ static int load_script(const char* fn)
 
 
 
+static SDL_Rect script_canvas_dest_rect(SDL_Surface* scr)
+{
+  SDL_Rect dst = {0, 0, RES_X, RES_Y};
+  if (!scr || scr->w <= 0 || scr->h <= 0)
+    return dst;
+
+  float sx = (float)scr->w / (float)RES_X;
+  float sy = (float)scr->h / (float)RES_Y;
+  float s = (sx < sy) ? sx : sy;
+  if (s <= 0.0f)
+    s = 1.0f;
+
+  dst.w = (int)(RES_X * s + 0.5f);
+  dst.h = (int)(RES_Y * s + 0.5f);
+  if (dst.w > scr->w) dst.w = scr->w;
+  if (dst.h > scr->h) dst.h = scr->h;
+  dst.x = (scr->w - dst.w) / 2;
+  dst.y = (scr->h - dst.h) / 2;
+  return dst;
+}
+
+static void present_script_canvas(SDL_Surface* canvas, SDL_Surface* full_bkg, SDL_Color* fill_col)
+{
+  SDL_Surface* scr = T4K_GetScreen();
+  SDL_Rect dst;
+
+  if (!canvas || !scr)
+    return;
+
+  dst = script_canvas_dest_rect(scr);
+  if (full_bkg)
+  {
+    SDL_SetSurfaceBlendMode(full_bkg, SDL_BLENDMODE_NONE);
+    if (full_bkg->w == scr->w && full_bkg->h == scr->h)
+      SDL_BlitSurface(full_bkg, NULL, scr, NULL);
+    else
+      SDL_BlitSurfaceScaled(full_bkg, NULL, scr, NULL, SDL_SCALEMODE_LINEAR);
+  }
+  else
+  {
+    Uint32 bg = fill_col
+                ? SDL_MapSurfaceRGB(scr, fill_col->r, fill_col->g, fill_col->b)
+                : SDL_MapSurfaceRGB(scr, 0, 24, 64);
+    SDL_FillRect(scr, NULL, bg);
+  }
+
+  SDL_SetSurfaceBlendMode(canvas, SDL_BLENDMODE_BLEND);
+  if (dst.w == canvas->w && dst.h == canvas->h)
+    SDL_BlitSurface(canvas, NULL, scr, &dst);
+  else
+    SDL_BlitSurfaceScaled(canvas, NULL, scr, &dst, SDL_SCALEMODE_LINEAR);
+  T4K_PresentScreen();
+}
+
 static void run_script(void)
 {
-  const size_t tts_buf_cap = 1000000;
+  const size_t tts_buf_cap = 65536;
   /* Used to announce the Lesson instruction */
   char *tts_buffer;
+  SDL_Surface* canvas = NULL;
+  SDL_Surface* full_bkg = NULL;
   tts_buffer = malloc(tts_buf_cap);
   if (tts_buffer)
     tts_buffer[0] = '\0';
@@ -1234,11 +1311,30 @@ static void run_script(void)
 
   LOG("\nEnter run_script()\n");
 
-  if (!curScript)
+  if (!curScript || !T4K_GetScreen())
   {
-    fprintf(stderr, "run_script() - Error: curScript is NULL\n");
+    fprintf(stderr, "run_script() - Error: curScript or screen is NULL\n");
+    if (tts_buffer)
+      free(tts_buffer);
     return;
   }
+
+  /* Render XML script items onto their authored 640x480 transparent canvas and
+     composite over a full-bleed background so widescreen windows fill edge to
+     edge with zero black sidebars, zero stale menus, and zero stretched art. */
+  canvas = SDL_CreateSurface(RES_X, RES_Y, SDL_PIXELFORMAT_RGBA32);
+  if (!canvas)
+  {
+    if (tts_buffer)
+      free(tts_buffer);
+    return;
+  }
+  SDL_SetSurfaceBlendMode(canvas, SDL_BLENDMODE_BLEND);
+  SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, 0, 0, 0, 0));
+
+  /* Default full-bleed backdrop when script has no explicit bgcolor */
+  if (!curScript->bgcolor)
+    full_bkg = LoadImage("main_bkg.png", IMG_REGULAR | IMG_NOT_REQUIRED);
 
   curPage = curScript->pages;
 
@@ -1248,56 +1344,33 @@ static void run_script(void)
     int skip = 0;
     int numWavs = 0;
     int numClicks = 0;
+    SDL_Color* page_fill = curPage->bgcolor ? curPage->bgcolor : curScript->bgcolor;
     
     curItem = curPage->items;
 
     /* --- setup background color --- */
-    if (curPage->bgcolor)
-      SDL_FillRect( T4K_GetScreen(), NULL, COL2RGB(curPage->bgcolor));
-    else if (curScript->bgcolor)
-      SDL_FillRect(T4K_GetScreen(), NULL, COL2RGB(curScript->bgcolor));
+    if (page_fill)
+      SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, page_fill->r, page_fill->g, page_fill->b, 255));
 
     /* --- setup background image --- */
     if (curPage->background)
     {
-      SDL_Surface* img = LoadImage(curPage->background, IMG_ALPHA|IMG_NOT_REQUIRED);
+      SDL_Surface* img = LoadImage(curPage->background, IMG_REGULAR|IMG_NOT_REQUIRED);
       if (img)
       {
-        if (settings.fullscreen || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)))
-        {
-          SDL_Surface* fsimg = zoom(img, fs_res_x, fs_res_y);
-          if (fsimg)
-          {
-            SDL_BlitSurface(fsimg, NULL, T4K_GetScreen(), NULL);
-            SDL_FreeSurface(fsimg);
-          }
-        }
-        else
-        { 
-          SDL_BlitSurface(img, NULL, T4K_GetScreen(), NULL);
-        } 
-        SDL_FreeSurface(img);
+        if (full_bkg) SDL_FreeSurface(full_bkg);
+        full_bkg = img;
+        SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, 0, 0, 0, 0));
       }
     }
     else if (curScript->background)
     {
-      SDL_Surface* img = LoadImage(curScript->background, IMG_ALPHA|IMG_NOT_REQUIRED);
+      SDL_Surface* img = LoadImage(curScript->background, IMG_REGULAR|IMG_NOT_REQUIRED);
       if (img)
       {
-        if (settings.fullscreen || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)))
-        { 
-          SDL_Surface* fsimg = zoom(img, fs_res_x, fs_res_y);
-          if (fsimg)
-          {
-            SDL_BlitSurface(fsimg, NULL, T4K_GetScreen(), NULL);
-            SDL_FreeSurface(fsimg);
-          }
-        }
-        else
-        { 
-          SDL_BlitSurface(img, NULL, T4K_GetScreen(), NULL);
-        } 
-        SDL_FreeSurface(img);
+        if (full_bkg) SDL_FreeSurface(full_bkg);
+        full_bkg = img;
+        SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, 0, 0, 0, 0));
       }
     }
 
@@ -1337,10 +1410,10 @@ static void run_script(void)
               switch (curItem->align)
               {
                 case 'r':
-                  loc.x = (T4K_GetScreen()->w) - (loc.w);
+                  loc.x = canvas->w - loc.w;
                   break;
                 case 'c':
-                  loc.x = ((T4K_GetScreen()->w) - (loc.w))/2;
+                  loc.x = (canvas->w - loc.w)/2;
                   break;
                 default:
                   loc.x = 0;
@@ -1349,7 +1422,7 @@ static void run_script(void)
             }
 
             /* --- and blit! --- */
-            SDL_BlitSurface(img, NULL, T4K_GetScreen(), &loc);
+            SDL_BlitSurface(img, NULL, canvas, &loc);
 
             /* --- does it do click and play --- */
             if (curItem->onclick && numClicks < FNLEN)
@@ -1370,38 +1443,48 @@ static void run_script(void)
 
         case itemBKGD:
         {
-          SDL_Surface* img = LoadImage(curItem->data, IMG_ALPHA|IMG_NOT_REQUIRED);
+          SDL_Surface* img = LoadImage(curItem->data, IMG_REGULAR|IMG_NOT_REQUIRED);
           if (img)
           {
-            /* hack: since this is the background it needs to scale when in fullscreen -MDT */
-            if (settings.fullscreen || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)))
-            {
-              SDL_Surface* fsimg = zoom(img, fs_res_x, fs_res_y);
-              if (fsimg)
-              {
-                SDL_BlitSurface(fsimg, NULL, T4K_GetScreen(), NULL);
-                SDL_FreeSurface(fsimg);
-              }
-            }
-            else
-            {
-              SDL_BlitSurface(img, NULL, T4K_GetScreen(), NULL);
-            }
-            SDL_FreeSurface(img);
+            if (full_bkg) SDL_FreeSurface(full_bkg);
+            full_bkg = img;
+            SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, 0, 0, 0, 0));
           }
           break;
         }
 
         case itemTEXT:
         {
+          const char* text_str;
           if (!curItem->data)
             break;
+
+          text_str = curItem->data;
+          {
+            int has_nonspace = 0;
+            const char* p;
+            for (p = text_str; *p != '\0'; p++)
+            {
+              if (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
+              {
+                has_nonspace = 1;
+                break;
+              }
+            }
+            if (has_nonspace)
+            {
+              const char* tr = _(text_str);
+              if (tr && strncmp(tr, "Project-Id-Version", 18) != 0)
+                text_str = tr;
+            }
+          }
+
           /* Append each text line's to the lesson instruction */
           if (tts_buffer)
           {
             size_t cur_len = strlen(tts_buffer);
             if (cur_len + 1 < tts_buf_cap)
-              strncat(tts_buffer, curItem->data, tts_buf_cap - cur_len - 1);
+              strncat(tts_buffer, text_str, tts_buf_cap - cur_len - 1);
           }
 	
           SDL_Surface* img;
@@ -1428,34 +1511,69 @@ static void run_script(void)
 
           do 
           {
-            int ok = 0;
-
-            if ((shown > 0) && (curItem->data[shown] == ' '))
+            if ((shown > 0) && (text_str[shown] == ' '))
               shown++;
             {
-              size_t rem = strlen(&curItem->data[shown]);
+              size_t rem = strlen(&text_str[shown]);
+              int lo = 1, hi, best = 0;
+
               if (rem >= FNLEN)
                 rem = FNLEN - 1;
-              strncpy(tmp, &curItem->data[shown], rem);
-              tmp[rem] = 0;
+              hi = (int)rem;
+              while (hi > 0 && ((unsigned char)text_str[shown + hi] & 0xC0) == 0x80)
+                hi--;
 
-              for (toshow = (int)rem; !ok && toshow > 0; toshow--)
+              /* Fast check: full remaining line fits */
+              if (hi > 0)
               {
-                tmp[toshow] = 0;
-
+                memcpy(tmp, &text_str[shown], (size_t)hi);
+                tmp[hi] = '\0';
                 img = SimpleText(tmp, (int)curItem->size, col);
-
-                if (img)
+                if (img && img->w + 20 < canvas->w)
                 {
-                  if (img->w + 20 < T4K_GetScreen()->w)
-                    ok = 1;
-                  SDL_FreeSurface(img);
-                  img = NULL;
+                  best = hi;
+                }
+                if (img) { SDL_FreeSurface(img); img = NULL; }
+              }
+
+              /* Binary search UTF-8-safe prefix when wrapping is needed */
+              if (best == 0 && hi > 0)
+              {
+                while (lo <= hi)
+                {
+                  int mid = lo + (hi - lo) / 2;
+                  while (mid > lo && ((unsigned char)text_str[shown + mid] & 0xC0) == 0x80)
+                    mid--;
+                  memcpy(tmp, &text_str[shown], (size_t)mid);
+                  tmp[mid] = '\0';
+                  img = SimpleText(tmp, (int)curItem->size, col);
+                  if (img && img->w + 20 < canvas->w)
+                  {
+                    best = mid;
+                    lo = mid + 1;
+                    while (lo <= hi && ((unsigned char)text_str[shown + lo] & 0xC0) == 0x80)
+                      lo++;
+                  }
+                  else
+                  {
+                    hi = mid - 1;
+                  }
+                  if (img) { SDL_FreeSurface(img); img = NULL; }
+                }
+                if (best == 0)
+                {
+                  best = 1;
+                  while (best < (int)rem && ((unsigned char)text_str[shown + best] & 0xC0) == 0x80)
+                    best++;
                 }
               }
+
+              toshow = best;
+              memcpy(tmp, &text_str[shown], (size_t)toshow);
+              tmp[toshow] = '\0';
             }
 
-            shown += toshow + 1;
+            shown += toshow;
 
             img = SimpleText(tmp, (int)curItem->size, col);
 
@@ -1483,10 +1601,10 @@ static void run_script(void)
                 switch (curItem->align)
                 {
                   case 'r':
-                    loc.x = (T4K_GetScreen()->w) - (loc.w);
+                    loc.x = canvas->w - loc.w;
                     break;
                   case 'c':
-                    loc.x = ((T4K_GetScreen()->w) - (loc.w))/2;
+                    loc.x = (canvas->w - loc.w)/2;
                     break;
                   default:
                     loc.x = 0;
@@ -1495,11 +1613,11 @@ static void run_script(void)
               }
 
               /* --- and blit! --- */
-              SDL_BlitSurface(img, NULL, T4K_GetScreen(), &loc);
+              SDL_BlitSurface(img, NULL, canvas, &loc);
               SDL_FreeSurface(img);
             }
                     
-          } while (curItem->data && shown + 1 < strlen(curItem->data));
+          } while (shown + 1 < (int)strlen(text_str));
           
 
           break;
@@ -1531,7 +1649,7 @@ static void run_script(void)
           int done = 0;
 
           // Make sure everything is on screen 
-          T4K_PresentScreen();
+          present_script_canvas(canvas, full_bkg, page_fill);
           
           /* Announce the lesson instruction */
           if (tts_buffer)
@@ -1542,19 +1660,27 @@ static void run_script(void)
 
           while (!done)
           {
-            SDL_Delay(100);
+            SDL_Delay(16);
 
             while (SDL_PollEvent(&event))
             {
+              if (HandleWindowResizeEvent(&event))
+              {
+                present_script_canvas(canvas, full_bkg, page_fill);
+                continue;
+              }
               switch (event.type)
               {
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
                 {
                   int j;
+                  SDL_Rect dst = script_canvas_dest_rect(T4K_GetScreen());
+                  int cx = (dst.w > 0) ? (int)((event.button.x - dst.x) * (float)RES_X / dst.w) : (int)event.button.x;
+                  int cy = (dst.h > 0) ? (int)((event.button.y - dst.y) * (float)RES_Y / dst.h) : (int)event.button.y;
 
                   for (j=0; j<numClicks; j++) 
                   {
-                    if (inRect(clickRects[j], event.button.x, event.button.y))
+                    if (inRect(clickRects[j], cx, cy))
                      PlaySound( clickWavs[j] );
                      // let audio.c handle calls to SDL_mixer
                      //Mix_PlayChannel(numWavs + j, clickWavs[j], 0);
@@ -1594,6 +1720,10 @@ static void run_script(void)
                     case SDLK_F9:
                       ToggleBraille();
                       break;
+                    case SDLK_F10:
+                      SwitchScreenMode();
+                      present_script_canvas(canvas, full_bkg, page_fill);
+                      break;
                     default:
                       break;
                   };
@@ -1621,15 +1751,20 @@ static void run_script(void)
           
           
           // Make sure everything is on screen 
-          T4K_PresentScreen();
+          present_script_canvas(canvas, full_bkg, page_fill);
           
           
 
           while (!done)
           {
-            SDL_Delay(100);
+            SDL_Delay(16);
             while (SDL_PollEvent(&event))
             {
+              if (HandleWindowResizeEvent(&event))
+              {
+                present_script_canvas(canvas, full_bkg, page_fill);
+                continue;
+              }
               switch (event.type)
               {
                 case SDL_EVENT_QUIT:
@@ -1649,6 +1784,10 @@ static void run_script(void)
                       done = 1;
                       break;  // quit
                     }
+                    case SDLK_F10:
+                      SwitchScreenMode();
+                      present_script_canvas(canvas, full_bkg, page_fill);
+                      break;
                     case SDLK_p:
                     case SDLK_SPACE:
                     {
@@ -1709,7 +1848,7 @@ static void run_script(void)
     }
     
     
-    T4K_PresentScreen();
+    present_script_canvas(canvas, full_bkg, page_fill);
     SDL_Delay(30);
         
         
@@ -1742,6 +1881,10 @@ static void run_script(void)
 
   } /* --- End of "while (curPage)" loop ----*/
 
+  if (full_bkg)
+    SDL_FreeSurface(full_bkg);
+  if (canvas)
+    SDL_FreeSurface(canvas);
   if (tts_buffer)
     free(tts_buffer);
 

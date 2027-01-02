@@ -9,14 +9,14 @@
    <text align="center">ഇവിടെ നാം പഠിക്കുന്ന അക്ഷരങ്ങള്‍.</text>
    <text align="center" color="#ffff00">ഓ ഏ അ ഇ റ ഖ ഥ ഛ</text>
    <text align="center" color="#00ffff">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="98" y="282">ഓ</text>
-   <text color="#ffff00" x="141" y="282">ഏ</text>
-   <text color="#ffff00" x="181" y="282">അ</text>
-   <text color="#ffff00" x="220" y="282">ഇ</text>
-   <text color="#ffff00" x="338" y="282">റ</text>
-   <text color="#ffff00" x="378" y="282">ഖ</text>
-   <text color="#ffff00" x="418" y="282">ഥ</text>
-   <text color="#ffff00" x="458" y="282">ഛ</text>
+   <text color="#000000" size="16" x="87" y="264">ഓ</text>
+   <text color="#000000" size="16" x="117" y="264">ഏ</text>
+   <text color="#000000" size="16" x="148" y="264">അ</text>
+   <text color="#000000" size="16" x="178" y="264">ഇ</text>
+   <text color="#000000" size="16" x="269" y="264">റ</text>
+   <text color="#000000" size="16" x="299" y="264">ഖ</text>
+   <text color="#000000" size="16" x="330" y="264">ഥ</text>
+   <text color="#000000" size="16" x="360" y="264">ഛ</text>
   <waitforchar/>
    <prac goal="15">ഓ ഏ അ ഛ ഥ ഏ റ അ ഓ ഥ റ അ ഓ ഥ</prac>
    <prac>ഛ ഥ ഏ റ അ ഓ ഥ ഥ ഏ റ അ ഓ ഥ</prac>
@@ -44,14 +44,14 @@
    <text align="center" y="20">അഭ്യാസം</text>   
    <text align="center" color="#ffff00" y="50"></text>
    <text align="center" color="#00ffff" y="140">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തുക</text>
-   <text color="#ffff00" x="98" y="282">ഓ</text>
-   <text color="#ffff00" x="141" y="282">ഏ</text>
-   <text color="#ffff00" x="181" y="282">അ</text>
-   <text color="#ffff00" x="220" y="282">ഇ</text>
-   <text color="#ffff00" x="338" y="282">റ</text>
-   <text color="#ffff00" x="378" y="282">ഖ</text>
-   <text color="#ffff00" x="418" y="282">ഥ</text>
-   <text color="#ffff00" x="458" y="282">ഛ</text>
+   <text color="#000000" size="16" x="87" y="264">ഓ</text>
+   <text color="#000000" size="16" x="117" y="264">ഏ</text>
+   <text color="#000000" size="16" x="148" y="264">അ</text>
+   <text color="#000000" size="16" x="178" y="264">ഇ</text>
+   <text color="#000000" size="16" x="269" y="264">റ</text>
+   <text color="#000000" size="16" x="299" y="264">ഖ</text>
+   <text color="#000000" size="16" x="330" y="264">ഥ</text>
+   <text color="#000000" size="16" x="360" y="264">ഛ</text>
    <waitforchar/>
    <prac>അറ തറ ഓഥ അഛ ഓഥ അഛ ഇഖ ഏഥ ഇഖ ഏഥ</prac>
    <prac>ഓഥ അഛ ഇഖ ഏഥ അറ തറ ഓഥ അഛ ഇഖ ഏഥ</prac>

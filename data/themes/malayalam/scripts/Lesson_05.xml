@@ -10,11 +10,11 @@
    <text align="center">നവലസ നലസസ നവലസ നവലസ നവലസ</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
    <text color="#ffffff" x="40" y="310">െംമനവ െംമനവ െംമനവ െംമനവ</text>
-   <text color="#ffffff" x="141" y="282"െ</text>
-   <text color="#ffffff" x="181" y="282"ം</text>
-   <text color="#ffffff" x="220" y="282"മ</text>
-   <text color="#ffffff" x="338" y="282">ന</text>
-   <text color="#ffffff" x="378" y="282">വ</text>
+   <text color="#000000" size="16" x="117" y="264">െ</text>
+   <text color="#000000" size="16" x="148" y="264">ം</text>
+   <text color="#000000" size="16" x="178" y="264">മ</text>
+   <text color="#000000" size="16" x="269" y="264">ന</text>
+   <text color="#000000" size="16" x="299" y="264">വ</text>
   <waitforchar/>
    <prac goal="15">ഹീ ഹീ ഗാ ഗാ ദൈ ദൈ ജൌ ജൌ</prac>
    <prac>ഹീ ഹീ ഗാ ഗാ ദൈ ദൈ ജൌ ജൌ</prac>
@@ -44,18 +44,17 @@
    <text align="center">See how fast you are at this one!</text>   
    <text align="center">ഗാദ ജാഗ ജഗ ഹൌദ ജൈഹ ഹീദ</text>
    <text align="center">തുടങ്ങാന്‍ സ്പേസ് അമര്‍ത്തു</text>
-   <text color="#000000" x="80"  y="250">ൌ</text>
-   <text color="#000000" x="120" y="250">ൈ</text>
-   <text color="#000000" x="165" y="250">ാ</text>
-   <text color="#000000" x="205" y="250">ീ</text>
-   <text color="#000000" x="325" y="250">ഹ</text>
-   <text color="#000000" x="365" y="250">ഗ</text>
-   <text color="#000000" x="405" y="250">ദ</text>
-   <text color="#000000" x="443" y="250">ജ</text>
+   <text color="#000000" size="16" x="77" y="234">ൌ</text>
+   <text color="#000000" size="16" x="107" y="234">ൈ</text>
+   <text color="#000000" size="16" x="138" y="234">ാ</text>
+   <text color="#000000" size="16" x="168" y="234">ീ</text>
+   <text color="#000000" size="16" x="259" y="234">ഹ</text>
+   <text color="#000000" size="16" x="289" y="234">ഗ</text>
+   <text color="#000000" size="16" x="320" y="234">ദ</text>
+   <text color="#000000" size="16" x="350" y="234">ജ</text>
    <waitforchar/>
    <prac>ഗാദ ജാഗ ജഗ ഹൌദ ജൈഹ ഹീദ ഗാദ ജാഗ</prac>
    <prac>ഗാദ ജാഗ ജഗ ഹൌദ ജൈഹ ഹീദ ഗാദ ജാഗ</prac>
    <prac>ഗാദ ജാഗ ജഗ ഹൌദ ജൈഹ ഹീദ ഗാദ ജാഗ</prac>
  </page>
 </script>
-ര
