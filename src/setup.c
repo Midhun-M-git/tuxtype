@@ -51,7 +51,7 @@ static int in_setup_paths = 0;
 void GraphicsInit(void)
 {
   const SDL_DisplayMode *mode = NULL;
-  Uint32 window_flags = 0;
+  Uint32 window_flags = SDL_WINDOW_RESIZABLE;
   int w = RES_X;
   int h = RES_Y;
 
@@ -94,6 +94,7 @@ void GraphicsInit(void)
             "%s\n\n", SDL_GetError());
     settings.fullscreen = 0;
     window_flags &= ~SDL_WINDOW_FULLSCREEN;
+    window_flags |= SDL_WINDOW_RESIZABLE;
     w = RES_X;
     h = RES_Y;
     window = SDL_CreateWindow("Tux Typing", w, h, window_flags);
@@ -108,6 +109,8 @@ void GraphicsInit(void)
     exit(2);
   }
 
+  SDL_SetWindowMinimumSize(window, RES_X, RES_Y);
+
   renderer = SDL_CreateRenderer(window, NULL);
   if (!renderer)
   {
@@ -118,6 +121,7 @@ void GraphicsInit(void)
     exit(2);
   }
 
+  SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_STRETCH);
   T4K_SetWindowAndRenderer(window, renderer);
 
   screen = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_ARGB8888);

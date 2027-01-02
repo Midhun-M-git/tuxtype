@@ -500,6 +500,8 @@ void SwitchScreenMode(void) {
             "%s\n\n",
             is_fs ? "windowed" : "fullscreen", SDL_GetError());
   }
+  if (renderer && w > 0 && h > 0)
+    SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_STRETCH);
   T4K_SetScreen(screen);
 }
 
