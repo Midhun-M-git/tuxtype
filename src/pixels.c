@@ -44,6 +44,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 void putpixel8(SDL_Surface * surface, int x, int y, Uint32 pixel)
 {
   Uint8 *p;
+  if (!surface || !surface->pixels || surface->w <= 0 || surface->h <= 0)
+    return;
 
   /* Assuming the X/Y values are within the bounds of this surface... */
   if (likely
@@ -67,6 +69,8 @@ void putpixel8(SDL_Surface * surface, int x, int y, Uint32 pixel)
 void putpixel16(SDL_Surface * surface, int x, int y, Uint32 pixel)
 {
   Uint8 *p;
+  if (!surface || !surface->pixels || surface->w <= 0 || surface->h <= 0)
+    return;
 
   /* Assuming the X/Y values are within the bounds of this surface... */
   if (likely
@@ -90,6 +94,8 @@ void putpixel16(SDL_Surface * surface, int x, int y, Uint32 pixel)
 void putpixel24(SDL_Surface * surface, int x, int y, Uint32 pixel)
 {
   Uint8 *p;
+  if (!surface || !surface->pixels || surface->w <= 0 || surface->h <= 0)
+    return;
 
   /* Assuming the X/Y values are within the bounds of this surface... */
   if (likely
@@ -125,6 +131,8 @@ void putpixel24(SDL_Surface * surface, int x, int y, Uint32 pixel)
 void putpixel32(SDL_Surface * surface, int x, int y, Uint32 pixel)
 {
   Uint8 *p;
+  if (!surface || !surface->pixels || surface->w <= 0 || surface->h <= 0)
+    return;
 
   /* Assuming the X/Y values are within the bounds of this surface... */
   if (likely

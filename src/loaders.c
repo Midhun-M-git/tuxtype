@@ -55,7 +55,7 @@ int CheckFile(const char* file)
   if (!file)
   {
     fprintf(stderr, "CheckFile(): invalid char* argument!");
-    return -1;
+    return 0;
   }
 
   DEBUGCODE {fprintf(stderr, "CheckFile() - checking: %s\n", file);} 
@@ -82,13 +82,83 @@ int CheckFile(const char* file)
 }
 
 
+static int try_tts_voice(const char *code)
+{
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%s", code);
+  return T4K_Tts_set_voice(buf);
+}
+
+/* Select the best available TTS voice for the current language without ever
+ * disabling the user's TTS preference. Falls back to related voices or "en"
+ * so screen-reader/blind users never lose speech when changing languages. */
+int SetTTSVoiceForCurrentLang(void)
+{
+  char lang_code[16];
+  int k = 0;
+
+  if (settings.use_english || settings.theme_locale_name[0] == '\0' ||
+      strcmp(settings.theme_locale_name, "C") == 0 ||
+      strncmp(settings.theme_locale_name, "C.", 2) == 0 ||
+      strncmp(settings.theme_locale_name, "POSIX", 5) == 0)
+  {
+    snprintf(lang_code, sizeof(lang_code), "en");
+  }
+  else
+  {
+    while (settings.theme_locale_name[k] &&
+           settings.theme_locale_name[k] != '_' &&
+           settings.theme_locale_name[k] != '.' &&
+           k < (int)sizeof(lang_code) - 1)
+    {
+      lang_code[k] = settings.theme_locale_name[k];
+      k++;
+    }
+    lang_code[k] = '\0';
+
+    if (lang_code[0] == '\0')
+      snprintf(lang_code, sizeof(lang_code), "en");
+  }
+
+  /* Handle theme locale code quirks where libt4k_common's 2-char fallback
+   * would miss the real voice or pick an unrelated language:
+   *  - "ee" (eesti theme uses ee.po) -> "et" (Estonian voice in espeak-ng)
+   *  - "ast" (Asturian) -> avoid 2-char fallback to "as" (Assamese)
+   *  - "nn" (Norwegian Nynorsk) -> fall back to "nb" (Bokmal) if missing */
+  if (strcmp(lang_code, "ee") == 0)
+  {
+    if (try_tts_voice("et"))
+      return 1;
+  }
+  else if (strcmp(lang_code, "ast") == 0)
+  {
+    if (try_tts_voice("es"))
+      return 1;
+    if (try_tts_voice("en"))
+      return 1;
+    return 0;
+  }
+  else if (try_tts_voice(lang_code))
+  {
+    return 1;
+  }
+
+  if (strcmp(lang_code, "nn") == 0 && try_tts_voice("nb"))
+    return 1;
+
+  if (strcmp(lang_code, "en") != 0 && try_tts_voice("en"))
+    return 1;
+
+  return 0;
+}
+
+
 /* FIXME not sure we need to call *textdomain() functions again here  */
 /* FIXME need to read language's font name, if needed - e.g. Russian. */
 /* also should have return value reflect success or failure.     */
 void LoadLang(void)
 {
   char *s1, *s2, *s3, *s4;
-  char tts_language[10];
   char lang_chain[64];
   char lang_code[16];
   int k = 0;
@@ -108,7 +178,6 @@ void LoadLang(void)
     my_setenv("LANGUAGE", "en");
     my_setenv("LC_ALL", "C");
     my_setenv("LANG", "C");
-    snprintf(tts_language, sizeof(tts_language), "en");
   }
   else
   {
@@ -120,7 +189,6 @@ void LoadLang(void)
     my_setenv("LANGUAGE", lang_chain);
     my_setenv("LC_ALL", settings.theme_locale_name);
     my_setenv("LANG", settings.theme_locale_name);
-    snprintf(tts_language, sizeof(tts_language), "%s", lang_code);
   }
 
   s1 = setlocale(LC_ALL, settings.use_english ? "C" : settings.theme_locale_name);
@@ -141,10 +209,10 @@ void LoadLang(void)
   {
     fprintf(stderr, "PACKAGE = %s\n", PACKAGE);
     fprintf(stderr, "TUXLOCALE = %s\n", TUXLOCALE);
-    fprintf(stderr, "setlocale(LC_ALL, %s) returned: %s\n", settings.use_english ? "C" : settings.theme_locale_name, s1);
-    fprintf(stderr, "bindtextdomain(PACKAGE, TUXLOCALE) returned: %s\n", s2);
-    fprintf(stderr, "bind_textdomain_codeset(PACKAGE, \"UTF-8\") returned: %s\n", s3);
-    fprintf(stderr, "textdomain(PACKAGE) returned: %s\n", s4);
+    fprintf(stderr, "setlocale(LC_ALL, %s) returned: %s\n", settings.use_english ? "C" : settings.theme_locale_name, s1 ? s1 : "(null)");
+    fprintf(stderr, "bindtextdomain(PACKAGE, TUXLOCALE) returned: %s\n", s2 ? s2 : "(null)");
+    fprintf(stderr, "bind_textdomain_codeset(PACKAGE, \"UTF-8\") returned: %s\n", s3 ? s3 : "(null)");
+    fprintf(stderr, "textdomain(PACKAGE) returned: %s\n", s4 ? s4 : "(null)");
     fprintf(stderr, "gettext(\"Fish Cascade\"): %s\n\n", gettext("Fish Cascade"));
   }
 
@@ -154,24 +222,22 @@ void LoadLang(void)
     /* If map not found then disable braille mode */
     if (braille_load_theme_map(settings.theme_name, settings.use_english) == 0)
     {
-      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND,
+      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
         gettext("Braille mode is not available for this language. Braille disabled!"));
       DEBUGCODE { fprintf(stderr, "Braille disabled!\n"); }
       settings.braille = 0;
     }
   }
 
-  /* Setting TTS language */
-  if (!T4K_Tts_set_voice(tts_language))
+  /* Setting TTS language: fall back to a related voice or English rather than
+   * ever turning off TTS automatically (blind users depend on speech staying
+   * active unless they explicitly toggle it off). */
+  if (!SetTTSVoiceForCurrentLang())
   {
-    if (settings.tts)
-    {
-      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND,
-        gettext("Tts is not available for this language. Tts disabled!"));
-    }
-    settings.tts = 0;
-    text_to_speech_status = 0;
+    DEBUGCODE { fprintf(stderr, "LoadLang(): could not set TTS voice or English fallback\n"); }
   }
+  text_to_speech_status = settings.tts;
+  T4K_Tts_set_status(settings.tts);
 
   return;
 }
@@ -233,6 +299,13 @@ SDL_Surface* LoadSVGOfDimensions(char* filename, int width, int height)
     return NULL;
   }
 
+  if (dimensions.width <= 0 || dimensions.height <= 0)
+  {
+    g_object_unref(file_handle);
+    rsvg_term();
+    return NULL;
+  }
+
   if(width <= 0 || height <= 0)
   {
     width = dimensions.width;
@@ -255,8 +328,7 @@ SDL_Surface* LoadSVGOfDimensions(char* filename, int width, int height)
   Bmask = 0x000000ff;
   Amask = 0xff000000;
 
-  dest = SDL_CreateRGBSurface(0,
-        width, height, bpp, Rmask, Gmask, Bmask, Amask);
+  dest = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_ARGB8888);
   if (!dest)
   {
     g_object_unref(file_handle);
@@ -264,7 +336,13 @@ SDL_Surface* LoadSVGOfDimensions(char* filename, int width, int height)
     return NULL;
   }
 
-  SDL_LockSurface(dest);
+  if (!SDL_LockSurface(dest))
+  {
+    SDL_FreeSurface(dest);
+    g_object_unref(file_handle);
+    rsvg_term();
+    return NULL;
+  }
   temp_surf = cairo_image_surface_create_for_data(dest->pixels,
         CAIRO_FORMAT_ARGB32, dest->w, dest->h, dest->pitch);
   if (!temp_surf || cairo_surface_status(temp_surf) != CAIRO_STATUS_SUCCESS)
@@ -426,6 +504,8 @@ SDL_Surface* LoadImage(const char* datafile, int mode)
     default:
     {
       LOG ("Image mode not recognized\n");
+      SDL_FreeSurface(tmp_pic);
+      break;
     }
   }
 
@@ -482,6 +562,7 @@ int LoadBothBkgds(const char* datafile)
     if (bkgd_orig->w == scr->w && bkgd_orig->h == scr->h && bkgd_orig->format == scr->format)
     {
       scaled_bkgd = bkgd_orig;
+      ret = 1;
     }
     else
     {
@@ -540,14 +621,21 @@ void FreeBothBkgds(void)
 
 sprite* FlipSprite(sprite* in, int X, int Y ) {
 	sprite* out;
+	int nf;
 
-	out = malloc(sizeof(sprite));
+	if (!in)
+		return NULL;
+	out = calloc(1, sizeof(sprite));
+	if (!out)
+		return NULL;
 	if (in->default_img != NULL)
 		out->default_img = Flip( in->default_img, X, Y );
-	else
-		out->default_img = NULL;
-	for ( out->num_frames=0; out->num_frames<in->num_frames; out->num_frames++ )
-		out->frame[out->num_frames] = Flip( in->frame[out->num_frames], X, Y );
+	nf = in->num_frames;
+	if (nf < 0) nf = 0;
+	if (nf > MAX_SPRITE_FRAMES) nf = MAX_SPRITE_FRAMES;
+	for ( out->num_frames = 0; out->num_frames < nf; out->num_frames++ )
+		if (in->frame[out->num_frames])
+			out->frame[out->num_frames] = Flip( in->frame[out->num_frames], X, Y );
 	out->cur = 0;
 	return out;
 }
@@ -557,14 +645,22 @@ sprite* LoadSprite(const char* name, int MODE ) {
 	char fn[FNLEN];
 	int x;
 
-	/* JA --- HACK check out what has changed with new code */
+	if (!name)
+		return NULL;
 
-	new_sprite = malloc(sizeof(sprite));
+	new_sprite = calloc(1, sizeof(sprite));
+	if (!new_sprite)
+		return NULL;
+	new_sprite->cur = 0;
+	new_sprite->num_frames = MAX_SPRITE_FRAMES;
 
-	sprintf(fn, "%sd.png", name);
-	new_sprite->default_img = LoadImage( fn, MODE|IMG_NOT_REQUIRED );
+	if (snprintf(fn, sizeof(fn), "%sd.png", name) < (int)sizeof(fn))
+		new_sprite->default_img = LoadImage( fn, MODE|IMG_NOT_REQUIRED );
 	for (x = 0; x < MAX_SPRITE_FRAMES; x++) {
-		sprintf(fn, "%s%d.png", name, x);
+		if (snprintf(fn, sizeof(fn), "%s%d.png", name, x) >= (int)sizeof(fn)) {
+			new_sprite->num_frames = x;
+			break;
+		}
 		new_sprite->frame[x] = LoadImage( fn, MODE|IMG_NOT_REQUIRED );
 		if ( new_sprite->frame[x] == NULL ) {
 			new_sprite->cur = 0;
@@ -609,19 +705,23 @@ Mix_Chunk* LoadSound(const char* datafile )
   /* First look under theme path if desired: */
   if (!settings.use_english)
   {
-    sprintf(fn , "%s/sounds/%s", settings.theme_data_path, datafile);
-    tempChunk = Mix_LoadWAV(fn);
-    if (tempChunk)
-      return tempChunk;
+    if (snprintf(fn, sizeof(fn), "%s/sounds/%s", settings.theme_data_path, datafile) < (int)sizeof(fn))
+    {
+      tempChunk = Mix_LoadWAV(fn);
+      if (tempChunk)
+        return tempChunk;
+    }
   }
 
   /* If nothing loaded yet, try default path: */
   if (!tempChunk)
   {
-    sprintf(fn , "%s/sounds/%s", settings.default_data_path, datafile);
-    tempChunk = Mix_LoadWAV(fn);
-    if (tempChunk)
-      return tempChunk;
+    if (snprintf(fn, sizeof(fn), "%s/sounds/%s", settings.default_data_path, datafile) < (int)sizeof(fn))
+    {
+      tempChunk = Mix_LoadWAV(fn);
+      if (tempChunk)
+        return tempChunk;
+    }
   }
   // We never want to get here...
   fprintf(stderr, "LoadSound() - could not load %s\n", datafile);
@@ -641,17 +741,19 @@ Mix_Music* LoadMusic(const char* datafile )
   /* First look under theme path if desired: */
   if (!settings.use_english)
   {
-    sprintf(fn , "%s/sounds/%s", settings.theme_data_path, datafile);
-    temp_music = Mix_LoadMUS(fn);
-    if (temp_music)
-      return temp_music;
+    if (snprintf(fn, sizeof(fn), "%s/sounds/%s", settings.theme_data_path, datafile) < (int)sizeof(fn))
+    {
+      temp_music = Mix_LoadMUS(fn);
+      if (temp_music)
+        return temp_music;
+    }
   }
 
   /* If nothing loaded yet, try default path: */
   if (!temp_music)
   {
-    sprintf(fn , "%s/sounds/%s", settings.default_data_path, datafile);
-    temp_music = Mix_LoadMUS(fn);
+    if (snprintf(fn, sizeof(fn), "%s/sounds/%s", settings.default_data_path, datafile) < (int)sizeof(fn))
+      temp_music = Mix_LoadMUS(fn);
     return temp_music;
   }
   // We never want to get here...

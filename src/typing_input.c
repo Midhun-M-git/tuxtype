@@ -407,7 +407,17 @@ wchar_t TuxInput_FoldCase(wchar_t ch)
         wchar_t up = (wchar_t)towupper((wint_t)ch);
         if (up != ch)
             return up;
-        return (ch & 1) ? (ch - 1) : ch;
+        /* Latin Extended-A parity differs across subranges */
+        if (ch == 0x0131) /* dotless i -> I */
+            return L'I';
+        if ((ch >= 0x0100 && ch <= 0x012F) ||
+            (ch >= 0x0132 && ch <= 0x0137) ||
+            (ch >= 0x014A && ch <= 0x0177))
+            return (ch & 1) ? (ch - 1) : ch;
+        if ((ch >= 0x0139 && ch <= 0x0148) ||
+            (ch >= 0x0179 && ch <= 0x017E))
+            return !(ch & 1) ? (ch - 1) : ch;
+        return ch;
     }
     /* Greek */
     if (ch == 0x03C2) return 0x03A3; /* ς -> Σ */

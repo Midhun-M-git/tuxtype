@@ -59,7 +59,7 @@ void InstructCascade(void)
 
   /* Try theme script first: */
   if (!settings.use_english)
-    sprintf( fn, "%s/scripts/cascade.xml", settings.theme_data_path);
+    snprintf(fn, sizeof(fn), "%s/scripts/cascade.xml", settings.theme_data_path);
 
   if (fn[0] != '\0' && load_script( fn ) == 0) /* meaning successful load */
   {
@@ -68,7 +68,7 @@ void InstructCascade(void)
   }
 
   /* If unsuccessful, fall back to default (English) script: */
-  sprintf( fn, "%s/scripts/cascade.xml", settings.default_data_path);
+  snprintf(fn, sizeof(fn), "%s/scripts/cascade.xml", settings.default_data_path);
   if (load_script( fn ) != 0)
     return; // bail if any errors occur
 
@@ -83,7 +83,7 @@ void InstructLaser(void)
 
   /* Try theme script first: */
   if (!settings.use_english)
-    sprintf( fn, "%s/scripts/laser.xml", settings.theme_data_path);
+    snprintf(fn, sizeof(fn), "%s/scripts/laser.xml", settings.theme_data_path);
 
   if (fn[0] != '\0' && load_script( fn ) == 0) /* meaning successful load */
   {
@@ -93,7 +93,7 @@ void InstructLaser(void)
 
 
   /* If unsuccessful, fall back to default (English) script: */
-  sprintf( fn, "%s/scripts/laser.xml", settings.default_data_path);
+  snprintf(fn, sizeof(fn), "%s/scripts/laser.xml", settings.default_data_path);
   if (load_script( fn ) != 0)
     return; // bail if any errors occur
 
@@ -107,7 +107,7 @@ void ProjectInfo(void)
 
   /* Try theme script first: */
   if (!settings.use_english)
-    sprintf( fn, "%s/scripts/projectInfo.xml", settings.theme_data_path);
+    snprintf(fn, sizeof(fn), "%s/scripts/projectInfo.xml", settings.theme_data_path);
 
   if (fn[0] != '\0' && load_script( fn ) == 0) /* meaning successful load */
   {
@@ -116,7 +116,7 @@ void ProjectInfo(void)
   }
 
   /* If unsuccessful, fall back to default (English) script: */
-  sprintf( fn, "%s/scripts/projectInfo.xml", settings.default_data_path);
+  snprintf(fn, sizeof(fn), "%s/scripts/projectInfo.xml", settings.default_data_path);
   if (load_script( fn ) != 0)
     return; // bail if any errors occur
 
@@ -161,9 +161,9 @@ int XMLLesson(void)
   {
 	  /* If braille is not enabled or scripts_braille folder does not exist
 	   * then select the default theme path */
-	  sprintf(script_path, "%s/scripts_braille", settings.theme_data_path);
+	  snprintf(script_path, sizeof(script_path), "%s/scripts_braille", settings.theme_data_path);
 	  if(!settings.braille || !CheckFile(script_path))
-		sprintf(script_path, "%s/scripts", settings.theme_data_path);
+		snprintf(script_path, sizeof(script_path), "%s/scripts", settings.theme_data_path);
 
     if (CheckFile(script_path))
     {
@@ -177,9 +177,9 @@ int XMLLesson(void)
   {
 	  /* If braille is not enabled or scripts_braille folder does not exist
 	   * then select the default data path */
-	  sprintf( script_path, "%s/scripts_braille", settings.default_data_path);
+	  snprintf(script_path, sizeof(script_path), "%s/scripts_braille", settings.default_data_path);
 	  if(!settings.braille || !CheckFile(script_path))
-		sprintf( script_path, "%s/scripts", settings.default_data_path);
+		snprintf(script_path, sizeof(script_path), "%s/scripts", settings.default_data_path);
 
     if (CheckFile(script_path))
     {
@@ -403,16 +403,16 @@ int XMLLesson(void)
                * then select the default path */
 
 			  if(settings.use_english)
-				sprintf(fn, "%s/scripts_braille/%s", settings.default_data_path, script_filenames[loc]);
+				snprintf(fn, sizeof(fn), "%s/scripts_braille/%s", settings.default_data_path, script_filenames[loc]);
 			  else
-				sprintf(fn, "%s/scripts_braille/%s", settings.theme_data_path, script_filenames[loc]);
+				snprintf(fn, sizeof(fn), "%s/scripts_braille/%s", settings.theme_data_path, script_filenames[loc]);
 
               if(!settings.braille || !CheckFile(fn))
               {
 				if(settings.use_english)
-					sprintf(fn, "%s/scripts/%s", settings.default_data_path, script_filenames[loc]);
+					snprintf(fn, sizeof(fn), "%s/scripts/%s", settings.default_data_path, script_filenames[loc]);
 				else
-					sprintf(fn, "%s/scripts/%s", settings.theme_data_path, script_filenames[loc]);
+					snprintf(fn, sizeof(fn), "%s/scripts/%s", settings.theme_data_path, script_filenames[loc]);
 			  }
               stop = 1;
               break; 
@@ -434,16 +434,16 @@ int XMLLesson(void)
                * then select the default path */
 
 			  if(settings.use_english)
-				sprintf(fn, "%s/scripts_braille/%s", settings.default_data_path, script_filenames[loc]);
+				snprintf(fn, sizeof(fn), "%s/scripts_braille/%s", settings.default_data_path, script_filenames[loc]);
 			  else
-				sprintf(fn, "%s/scripts_braille/%s", settings.theme_data_path, script_filenames[loc]);
+				snprintf(fn, sizeof(fn), "%s/scripts_braille/%s", settings.theme_data_path, script_filenames[loc]);
 
               if(!settings.braille || !CheckFile(fn))
               {
 				if(settings.use_english)
-					sprintf(fn, "%s/scripts/%s", settings.default_data_path, script_filenames[loc]);
+					snprintf(fn, sizeof(fn), "%s/scripts/%s", settings.default_data_path, script_filenames[loc]);
 				else
-					sprintf(fn, "%s/scripts/%s", settings.theme_data_path, script_filenames[loc]);
+					snprintf(fn, sizeof(fn), "%s/scripts/%s", settings.theme_data_path, script_filenames[loc]);
 			  }
 			  stop = 1;
 			  break;
@@ -469,6 +469,8 @@ int XMLLesson(void)
           {
             if (loc > 0)
               loc--;
+            else if (num_scripts > 0)
+              loc = num_scripts - 1;
           }
 
           if ((event.key.key == SDLK_DOWN)
@@ -476,15 +478,25 @@ int XMLLesson(void)
 	      (event.key.key == SDLK_j))
           {
             if (loc + 1 < num_scripts)
-              loc++;           
+              loc++;
+            else if (num_scripts > 0)
+              loc = 0;
           }
 
-          if (event.key.key == SDLK_F5)
+          if (event.key.key == SDLK_TAB && num_scripts > 0)
+          {
+            if (event.key.mod & SDL_KMOD_SHIFT)
+              loc = (loc > 0) ? (loc - 1) : (num_scripts - 1);
+            else
+              loc = (loc + 1 < num_scripts) ? (loc + 1) : 0;
+          }
+
+          if (event.key.key == SDLK_F5 && !event.key.repeat)
             ToggleTTS();
 
-          if (event.key.key == SDLK_F9)
+          if (event.key.key == SDLK_F9 && !event.key.repeat)
             ToggleBraille();
-          if (event.key.key == SDLK_F10)
+          if (event.key.key == SDLK_F10 && !event.key.repeat)
           {
             SwitchScreenMode();
             leftRect.x = T4K_GetScreen()->w/2 - 80 - (leftRect.w/2);
@@ -508,7 +520,11 @@ int XMLLesson(void)
       for (i = start; i <  MIN(start + 8, num_scripts); i++) 
       {
         if (titles[i])
+        {
           titleRects[i % 8].x = T4K_GetScreen()->w/2 - (titles[i]->w/2);
+          titleRects[i % 8].w = titles[i]->w;
+          titleRects[i % 8].h = titles[i]->h;
+        }
         if (i == loc && select[loc])
         {   /* Draw selected text in yellow:  */
           SDL_BlitSurface(select[loc], NULL, T4K_GetScreen(), &titleRects[i%8]);
@@ -1337,6 +1353,7 @@ static void run_script(void)
     full_bkg = LoadImage("main_bkg.png", IMG_REGULAR | IMG_NOT_REQUIRED);
 
   curPage = curScript->pages;
+  int nav_dir = 1;
 
   while (curPage)
   {
@@ -1348,9 +1365,20 @@ static void run_script(void)
     
     curItem = curPage->items;
 
-    /* --- setup background color --- */
+    /* Skip empty pages (e.g. legacy spacer <page></page> elements) in the
+     * current navigation direction instead of spinning forever. */
+    if (!curItem)
+    {
+      curPage = (nav_dir < 0) ? curPage->prev : curPage->next;
+      continue;
+    }
+    nav_dir = 1;
+
+    /* --- setup background color (always clear previous page contents) --- */
     if (page_fill)
       SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, page_fill->r, page_fill->g, page_fill->b, 255));
+    else
+      SDL_FillRect(canvas, NULL, SDL_MapSurfaceRGBA(canvas, 0, 0, 0, 0));
 
     /* --- setup background image --- */
     if (curPage->background)
@@ -1617,7 +1645,7 @@ static void run_script(void)
               SDL_FreeSurface(img);
             }
                     
-          } while (shown + 1 < (int)strlen(text_str));
+          } while (shown < (int)strlen(text_str));
           
 
           break;
@@ -1705,6 +1733,8 @@ static void run_script(void)
                       break;  // quit
                     case SDLK_LEFT: 
                       curPage = curPage->prev;
+                      nav_dir = -1;
+                      skip = 1;
                       done = 1;
                       break;
                     case SDLK_RIGHT:
@@ -1715,14 +1745,19 @@ static void run_script(void)
                       done = 1;
                       break;
                     case SDLK_F5:
-                      ToggleTTS();
+                      if (!event.key.repeat)
+                        ToggleTTS();
                       break;
                     case SDLK_F9:
-                      ToggleBraille();
+                      if (!event.key.repeat)
+                        ToggleBraille();
                       break;
                     case SDLK_F10:
-                      SwitchScreenMode();
-                      present_script_canvas(canvas, full_bkg, page_fill);
+                      if (!event.key.repeat)
+                      {
+                        SwitchScreenMode();
+                        present_script_canvas(canvas, full_bkg, page_fill);
+                      }
                       break;
                     default:
                       break;
@@ -1784,21 +1819,40 @@ static void run_script(void)
                       done = 1;
                       break;  // quit
                     }
+                    case SDLK_F5:
+                      if (!event.key.repeat)
+                        ToggleTTS();
+                      break;
+                    case SDLK_F9:
+                      if (!event.key.repeat)
+                        ToggleBraille();
+                      break;
                     case SDLK_F10:
-                      SwitchScreenMode();
-                      present_script_canvas(canvas, full_bkg, page_fill);
+                      if (!event.key.repeat)
+                      {
+                        SwitchScreenMode();
+                        present_script_canvas(canvas, full_bkg, page_fill);
+                      }
                       break;
                     case SDLK_p:
                     case SDLK_SPACE:
                     {
-                      curPage = curPage->next;
+                      if (!curItem->next)
+                      {
+                        curPage = curPage->next;
+                        skip = 1;
+                      }
                       done = 1;
                       break;
                     }
                     default:
                       if (event.key.scancode == SDL_SCANCODE_P)
                       {
-                        curPage = curPage->next;
+                        if (!curItem->next)
+                        {
+                          curPage = curPage->next;
+                          skip = 1;
+                        }
                         done = 1;
                       }
                       break;
@@ -1831,16 +1885,12 @@ static void run_script(void)
         }
       }
 
-      if (curPage == NULL)
+      if (curPage == NULL || skip)
         break;
 
       if (curItem->next == NULL && curPage != NULL)
       {
-        if (!skip)
-        {
-          curPage = curPage->next;
-          skip = 0;
-        }
+        curPage = curPage->next;
         break;
       }
       else
@@ -1958,6 +2008,8 @@ static void close_script(void)
     /* -- and remember you did -- */
     curScript = NULL;
   }
+  curPage = NULL;
+  curItem = NULL;
 }
 
 

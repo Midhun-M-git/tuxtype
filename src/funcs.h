@@ -81,6 +81,7 @@ int LoadBothBkgds(const char* datafile);
 SDL_Surface* CurrentBkgd(void);
 void FreeBothBkgds(void);
 void LoadLang(void);
+int SetTTSVoiceForCurrentLang(void);
 Mix_Music* LoadMusic(const char* datafile);
 Mix_Chunk* LoadSound(const char* datafile);
 sprite* LoadSprite(const char* name, int MODE);

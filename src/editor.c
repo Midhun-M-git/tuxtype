@@ -188,6 +188,9 @@ void ChooseListToEdit(void)
   }
   closedir(lists_dir);
 
+  if (num_lists == 0)
+    selected_btn = New;
+
 
 
 
@@ -306,7 +309,11 @@ void ChooseListToEdit(void)
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
-          exit(0);
+          {
+            SDL_Event qe = { .type = SDL_EVENT_QUIT };
+            SDL_PushEvent(&qe);
+            stop = 1;
+          }
           break;
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN: 
@@ -314,6 +321,7 @@ void ChooseListToEdit(void)
             if (loc - (loc % 8) - 8 >= 0) 
             {
               loc = loc - (loc % 8) - 8;
+              selected_btn = -1;
               break;
             }
 
@@ -321,22 +329,30 @@ void ChooseListToEdit(void)
             if (loc - (loc % 8) + 8 < num_lists)
             {
               loc = loc - (loc % 8) + 8;
+              selected_btn = -1;
               break;
             }
 
           if (inRect(button_rect[New], event.button.x, event.button.y)) 
           {
             change = CreateNewWordList();			
-            if (!change)
+            if (change)
+              selected_btn = -1;
+            else
               redraw = 1;
+            break;
           }
 
           if (inRect(button_rect[Remove], event.button.x, event.button.y))
           {
             if (num_lists > 0 && loc >= 0 && loc < num_lists &&
                 ChooseRemoveList(list_titles[loc], file_names[loc]))
+            {
               change = 1;
+              selected_btn = -1;
+            }
             redraw = 1;
+            break;
           }
 
           if (inRect(button_rect[Done], event.button.x, event.button.y)) 
@@ -344,10 +360,60 @@ void ChooseListToEdit(void)
             stop = 1; 
             break;
           }
+
+          /* Allow selecting or opening a wordlist row with the mouse. */
+          {
+            int start_idx = loc - (loc % 8);
+            for (i = 0; i < 8 && start_idx + i < num_lists; i++)
+            {
+              if (inRect(titleRects[i], event.button.x, event.button.y))
+              {
+                int clicked = start_idx + i;
+                if (selected_btn == -1 && clicked == loc)
+                {
+                  EditWordList(file_names[loc]);
+                  redraw = 1;
+                }
+                else
+                {
+                  loc = clicked;
+                  selected_btn = -1;
+                  redraw = 1;
+                }
+                break;
+              }
+            }
+          }
           break;
 
         case SDL_EVENT_KEY_DOWN:
-          if (event.key.key == SDLK_BACKSPACE)
+          if (event.key.key == SDLK_F5)
+          {
+            if (!event.key.repeat)
+            {
+              ToggleTTS();
+              if (settings.tts && num_lists > 0 && loc >= 0 && loc < num_lists)
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", list_titles[loc]);
+            }
+            break;
+          }
+          if (event.key.key == SDLK_F9)
+          {
+            if (!event.key.repeat)
+              ToggleBraille();
+            break;
+          }
+          if (event.key.key == SDLK_F10)
+          {
+            if (!event.key.repeat)
+            {
+              SwitchScreenMode();
+              redraw = 1;
+            }
+            break;
+          }
+
+          if (event.key.key == SDLK_BACKSPACE || event.key.key == SDLK_DELETE)
           {
             //Remove wordlist
             if (num_lists > 0 && loc >= 0 && loc < num_lists &&
@@ -386,14 +452,19 @@ void ChooseListToEdit(void)
             if (selected_btn == New)
             {
               change = CreateNewWordList();
-              if (!change)
+              if (change)
+                selected_btn = -1;
+              else
                 redraw = 1;
             }
             else if (selected_btn == Remove)
             {
               if (num_lists > 0 && loc >= 0 && loc < num_lists &&
                   ChooseRemoveList(list_titles[loc], file_names[loc]))
+              {
                 change = 1;
+                selected_btn = -1;
+              }
               redraw = 1;
             }
             else if (selected_btn == Done)
@@ -430,6 +501,8 @@ void ChooseListToEdit(void)
             selected_btn = -1;
             if (loc > 0)
               loc--;
+            else if (num_lists > 0)
+              loc = num_lists - 1;
           }
 
           if (event.key.key == SDLK_DOWN)
@@ -437,6 +510,8 @@ void ChooseListToEdit(void)
             selected_btn = -1;
             if (loc + 1 < num_lists)
               loc++;
+            else if (num_lists > 0)
+              loc = 0;
           }
       }
     }  //End of user event handling
@@ -444,7 +519,6 @@ void ChooseListToEdit(void)
     /* reload the list if it has been changed */
     if (change)
     {
-      num_lists = 0;
       //Try to open directory for modifiable word lists:
       snprintf(fn, sizeof(fn), "%s" , wordsDir);
       lists_dir = opendir(fn);
@@ -452,8 +526,10 @@ void ChooseListToEdit(void)
       if (!lists_dir)
       {
         LOG("ChooseListToEdit() - cannot open custom word list directory!\n");
-        return;
+        goto cleanup;
       }
+
+      num_lists = 0;
 
       //FIXME we should use scandir() for this - DSB
       //Now scan through directory and gather file names and list titles:
@@ -467,6 +543,12 @@ void ChooseListToEdit(void)
         if (list_dirent->d_name[0] == '.') 
           continue;
         if (strcmp("CVS", list_dirent->d_name) == 0)
+          continue;
+
+        /* must have at least .txt at the end */
+        if (strlen(list_dirent->d_name) < 5)
+          continue;
+        if (strcmp(&list_dirent->d_name[strlen(list_dirent->d_name) - 4], ".txt"))
           continue;
 
         snprintf(fn, sizeof(fn), "%s/%s" , wordsDir, list_dirent->d_name);
@@ -525,7 +607,18 @@ void ChooseListToEdit(void)
                                             DEFAULT_MENU_FONT_SIZE, &yellow);
       }
 
-      change = 0;	
+      change = 0;
+      if (num_lists == 0)
+      {
+        loc = 0;
+        selected_btn = New;
+      }
+      else
+      {
+        if (loc >= num_lists)
+          loc = num_lists - 1;
+        selected_btn = -1;
+      }
       redraw = 1;
     }
 
@@ -598,13 +691,21 @@ void ChooseListToEdit(void)
 
       start = loc - (loc % 8);
 
+      for (i = 0; i < 8; i++)
+      {
+        titleRects[i].w = 0;
+        titleRects[i].h = 0;
+      }
+
       for (i = start; i < MIN (start + 8, num_lists); i++)
       {
-        //titleRects[i % 8].x = 320 - (white_titles_surf[i]->w/2);
-        if (i == loc)
-          SDL_BlitSurface(yellow_titles_surf[loc], NULL, screen, &titleRects[i % 8]);
-        else
-          SDL_BlitSurface(white_titles_surf[i], NULL, screen, &titleRects[i % 8]);
+        SDL_Surface *ts = (i == loc) ? yellow_titles_surf[loc] : white_titles_surf[i];
+        if (ts)
+        {
+          titleRects[i % 8].w = ts->w;
+          titleRects[i % 8].h = ts->h;
+          SDL_BlitSurface(ts, NULL, screen, &titleRects[i % 8]);
+        }
       }
 
       /* --- draw right and left arrow buttons --- */
@@ -644,7 +745,8 @@ void ChooseListToEdit(void)
   /* NOTE pointers going out of scope so don't need to set them to NULL, */
   /* but we should do that if we move this into a cleanup function.      */
   /* --- clear graphics before quitting --- */ 
-  for (i = 0; i < num_lists; i++)
+cleanup:
+  for (i = 0; i < MAX_WORD_LISTS + 1; i++)
   {
     if(white_titles_surf[i])
       SDL_FreeSurface(white_titles_surf[i]);
@@ -680,6 +782,11 @@ void ChooseListToEdit(void)
     SDL_FreeSurface(left);
   if(right)
     SDL_FreeSurface(right);
+  if(max_title_size)
+  {
+    SDL_FreeSurface(max_title_size);
+    max_title_size = NULL;
+  }
   FreeBothBkgds();
 }
 
@@ -859,7 +966,9 @@ void EditWordList(char* words_file)
       {
         case SDL_EVENT_QUIT:
         {
-          exit(0);
+          SDL_Event qe = { .type = SDL_EVENT_QUIT };
+          SDL_PushEvent(&qe);
+          stop = 1;
           break;
         }
 
@@ -873,20 +982,19 @@ void EditWordList(char* words_file)
             }
 
           if (inRect(rightRect, event.button.x, event.button.y)) 
-            if (loc - (loc % 8) + 8 < number_of_words)
+            if (loc - (loc % 8) + 8 < number_of_words - 1)
             {
               loc = loc - (loc % 8) + 8;
               break;
             }
 
-          for (i = 0; (i < 8) && (loc - (loc % 8) + i < number_of_words); i++)
+          for (i = 0; (i < 8) && (loc - (loc % 8) + i < number_of_words - 1); i++)
           {
             if (inRect(word_rects[i], event.button.x, event.button.y))
             {
-              loc = loc - (loc % 8);
-               break;
+              loc = loc - (loc % 8) + i;
+              break;
             }
-
           }
           break;
         }
@@ -935,7 +1043,32 @@ void EditWordList(char* words_file)
 
         case SDL_EVENT_KEY_DOWN:
         {
-          if (event.key.key == SDLK_BACKSPACE)
+          if (event.key.key == SDLK_F5)
+          {
+            if (!event.key.repeat)
+            {
+              ToggleTTS();
+              if (settings.tts && number_of_words > 1 && loc >= 0 && loc < number_of_words - 1)
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", words_in_list[loc + 1]);
+            }
+            break;
+          }
+          if (event.key.key == SDLK_F9)
+          {
+            if (!event.key.repeat)
+              ToggleBraille();
+            break;
+          }
+          if (event.key.key == SDLK_F10)
+          {
+            if (!event.key.repeat)
+            {
+              SwitchScreenMode();
+              redraw = 1;
+            }
+            break;
+          }
+          if (event.key.key == SDLK_BACKSPACE || event.key.key == SDLK_DELETE)
           {
             redraw = 1;
             len = ConvertFromUTF8(temp, words_in_list[loc+1], MAX_WORD_SIZE); 
@@ -1004,16 +1137,25 @@ void EditWordList(char* words_file)
                 if (loc >= number_of_words - 1 && loc > 0)
                   loc--;
 
+                if (number_of_words > 1)
+                {
+                  if (white_words[loc]) SDL_FreeSurface(white_words[loc]);
+                  if (yellow_words[loc]) SDL_FreeSurface(yellow_words[loc]);
+                  white_words[loc] = BlackOutline(words_in_list[loc+1],
+                                                  DEFAULT_MENU_FONT_SIZE, &white );
+                  yellow_words[loc] = BlackOutline(words_in_list[loc+1],
+                                                   DEFAULT_MENU_FONT_SIZE, &yellow);
+                }
+                else
+                {
+                  words_in_list[1][0] = '\0';
+                  if (white_words[0]) { SDL_FreeSurface(white_words[0]); white_words[0] = NULL; }
+                  if (yellow_words[0]) { SDL_FreeSurface(yellow_words[0]); yellow_words[0] = NULL; }
+                }
+
                 DEBUGCODE
                 { fprintf(stderr, "There are current: %i words\n", number_of_words); }
               }
-
-              if (white_words[loc]) SDL_FreeSurface(white_words[loc]);
-              if (yellow_words[loc]) SDL_FreeSurface(yellow_words[loc]);
-              white_words[loc] = BlackOutline(words_in_list[loc+1],
-                                              DEFAULT_MENU_FONT_SIZE, &white );
-              yellow_words[loc] = BlackOutline(words_in_list[loc+1],
-                                               DEFAULT_MENU_FONT_SIZE, &yellow);	
 
               //handle deletion of words better, right now don't really do that
             }
@@ -1050,6 +1192,8 @@ void EditWordList(char* words_file)
           {
             if (loc > 0)
               loc--;
+            else if (number_of_words > 1)
+              loc = number_of_words - 2;
             DEBUGCODE
             { fprintf(stderr, "loc  = %i\n", loc); }
             break;
@@ -1059,6 +1203,8 @@ void EditWordList(char* words_file)
           {
             if (loc + 1 < number_of_words - 1)
               loc++;
+            else if (number_of_words > 1)
+              loc = 0;
             DEBUGCODE
             { fprintf(stderr, "loc  = %i\n", loc); }
             break;
@@ -1103,15 +1249,26 @@ void EditWordList(char* words_file)
         if (directions[i])
           directions_Rect[i].x = screen->w/2 - directions[i]->w/2;
 
-      SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
+      if (CurrentBkgd())
+        SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
       start = loc - (loc % 8);
+      for (i = 0; i < 8; i++)
+      {
+        word_rects[i].w = 0;
+        word_rects[i].h = 0;
+      }
       for (i = start; i < MIN(start + 8, number_of_words-1); i++)
       {
         word_rects[i % 8].x = screen->w / 10;
-        if (i == loc)
-          SDL_BlitSurface(yellow_words[loc], NULL, screen, &word_rects[i % 8]);
-        else
-          SDL_BlitSurface(white_words[i], NULL, screen, &word_rects[i % 8]);
+        {
+          SDL_Surface *ws = (i == loc) ? yellow_words[loc] : white_words[i];
+          if (ws)
+          {
+            word_rects[i % 8].w = ws->w;
+            word_rects[i % 8].h = ws->h;
+            SDL_BlitSurface(ws, NULL, screen, &word_rects[i % 8]);
+          }
+        }
       }
 
       for(i = 0; i < 4; i++)
@@ -1272,21 +1429,32 @@ int CreateNewWordList(void)
   Directions_rect.y += 30;
   SDL_BlitSurface(Direction2, NULL, screen, &Directions_rect);
 
-  OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
-  OK_rect.w = OK_button ? OK_button->w : 0;
-  OK_rect.h = OK_button ? OK_button->h : 0;
-  if (OK_button) SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-  OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
-  OK_rect_text.y =  screen->h/3 * 2 + (OK ? OK->h/2 : 0);
-  if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
+  {
+    int btn_w = OK_button ? OK_button->w : 180;
+    int btn_h = OK_button ? OK_button->h : 60;
+    int gap = 24;
+    if (btn_w * 2 + gap > screen->w - 20)
+      btn_w = (screen->w - 20 - gap) / 2;
+    if (btn_w < 80) btn_w = 80;
+    if (screen->h * 2 / 3 + btn_h > screen->h - 8)
+      btn_h = screen->h - 8 - screen->h * 2 / 3;
+    if (btn_h < 32) btn_h = 32;
+    OK_rect.w = btn_w; OK_rect.h = btn_h;
+    OK_rect.x = screen->w / 2 - btn_w - gap / 2;
+    OK_rect.y = screen->h * 2 / 3;
+    if (OK_button) SDL_BlitSurfaceScaled(OK_button, NULL, screen, &OK_rect, SDL_SCALEMODE_LINEAR);
+    OK_rect_text.x = OK_rect.x + btn_w / 2 - (OK_white ? OK_white->w / 2 : 0);
+    OK_rect_text.y = OK_rect.y + btn_h / 2 - (OK_white ? OK_white->h / 2 : 0);
+    if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
 
-  CANCEL_rect.x = screen->w/4 * 2; CANCEL_rect.y = screen->h/3 * 2;
-  CANCEL_rect.w = CANCEL_button ? CANCEL_button->w : 0;
-  CANCEL_rect.h = CANCEL_button ? CANCEL_button->h : 0;
-  if (CANCEL_button) SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-  CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
-  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
-  if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+    CANCEL_rect.w = btn_w; CANCEL_rect.h = btn_h;
+    CANCEL_rect.x = screen->w / 2 + gap / 2;
+    CANCEL_rect.y = screen->h * 2 / 3;
+    if (CANCEL_button) SDL_BlitSurfaceScaled(CANCEL_button, NULL, screen, &CANCEL_rect, SDL_SCALEMODE_LINEAR);
+    CANCEL_rect_text.x = CANCEL_rect.x + btn_w / 2 - (CANCEL_white ? CANCEL_white->w / 2 : 0);
+    CANCEL_rect_text.y = CANCEL_rect.y + btn_h / 2 - (CANCEL_white ? CANCEL_white->h / 2 : 0);
+    if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+  }
 
   Text.y = screen->h / 2;
   Text.w = Text.h =  0; 
@@ -1311,7 +1479,11 @@ int CreateNewWordList(void)
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
-          stop = 1;
+          {
+            SDL_Event qe = { .type = SDL_EVENT_QUIT };
+            SDL_PushEvent(&qe);
+            stop = 1;
+          }
           break;
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN: 
@@ -1360,6 +1532,28 @@ int CreateNewWordList(void)
         {
           switch (event.key.key)
           {
+            case SDLK_F5:
+              if (!event.key.repeat)
+              {
+                ToggleTTS();
+                if (settings.tts)
+                  T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", wordlist[0] ? wordlist : _("Create a New Wordlist"));
+              }
+              break;
+
+            case SDLK_F9:
+              if (!event.key.repeat)
+                ToggleBraille();
+              break;
+
+            case SDLK_F10:
+              if (!event.key.repeat)
+              {
+                SwitchScreenMode();
+                redraw = 1;
+              }
+              break;
+
             case SDLK_BACKSPACE:
               len = ConvertFromUTF8(temp, wordlist, MAX_WORD_SIZE);
               if (len < 1)
@@ -1415,27 +1609,56 @@ int CreateNewWordList(void)
     /*Redraw Screen only when content changes*/
     if (!stop && redraw)
     {
-      SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
+      if (!screen) break;
+      if (CurrentBkgd())
+        SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL );
 
-      Directions_rect.x = screen->w/2 - Direction1->w/2; 
-      Directions_rect.y = screen->h/3;
-      SDL_BlitSurface(Direction1, NULL, screen, &Directions_rect);
-      Directions_rect.x = screen->w/2 - Direction2->w/2; 
-      Directions_rect.y += 30;
-      SDL_BlitSurface(Direction2, NULL, screen, &Directions_rect);
+      if (Direction1) {
+        Directions_rect.x = screen->w/2 - Direction1->w/2;
+        Directions_rect.y = screen->h/3;
+        SDL_BlitSurface(Direction1, NULL, screen, &Directions_rect);
+      }
+      if (Direction2) {
+        Directions_rect.x = screen->w/2 - Direction2->w/2;
+        Directions_rect.y = screen->h/3 + 30;
+        SDL_BlitSurface(Direction2, NULL, screen, &Directions_rect);
+      }
 
-      OK_rect.x = screen->w/4;
-      OK_rect.y = screen->h/3 * 2;
-      SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-      OK_rect_text.x = screen->w/4 + (OK_button->w/2) - OK->w/2;
-      OK_rect_text.y =  screen->h/3 * 2 + (OK -> h/2);
-      SDL_BlitSurface((selected_btn == 0) ? OK : OK_white, NULL, screen, &OK_rect_text);
-
-      CANCEL_rect.x = screen->w/4 * 2; CANCEL_rect.y = screen->h/3 * 2;
-      SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-      CANCEL_rect_text.x = screen->w/4 * 2 + (CANCEL_button->w/2 - CANCEL->w/2);
-      CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL->h/2);
-      SDL_BlitSurface((selected_btn == 1) ? CANCEL : CANCEL_white, NULL, screen, &CANCEL_rect_text);
+      {
+        int btn_w = OK_button ? OK_button->w : 180;
+        int btn_h = OK_button ? OK_button->h : 60;
+        int gap = 24;
+        if (btn_w * 2 + gap > screen->w - 20)
+          btn_w = (screen->w - 20 - gap) / 2;
+        if (btn_w < 80) btn_w = 80;
+        if (screen->h * 2 / 3 + btn_h > screen->h - 8)
+          btn_h = screen->h - 8 - screen->h * 2 / 3;
+        if (btn_h < 32) btn_h = 32;
+        OK_rect.w = btn_w; OK_rect.h = btn_h;
+        OK_rect.x = screen->w / 2 - btn_w - gap / 2;
+        OK_rect.y = screen->h * 2 / 3;
+        if (OK_button) SDL_BlitSurfaceScaled(OK_button, NULL, screen, &OK_rect, SDL_SCALEMODE_LINEAR);
+        {
+          SDL_Surface *os = (selected_btn == 0) ? OK : OK_white;
+          if (os) {
+            OK_rect_text.x = OK_rect.x + btn_w / 2 - os->w / 2;
+            OK_rect_text.y = OK_rect.y + btn_h / 2 - os->h / 2;
+            SDL_BlitSurface(os, NULL, screen, &OK_rect_text);
+          }
+        }
+        CANCEL_rect.w = btn_w; CANCEL_rect.h = btn_h;
+        CANCEL_rect.x = screen->w / 2 + gap / 2;
+        CANCEL_rect.y = screen->h * 2 / 3;
+        if (CANCEL_button) SDL_BlitSurfaceScaled(CANCEL_button, NULL, screen, &CANCEL_rect, SDL_SCALEMODE_LINEAR);
+        {
+          SDL_Surface *cs = (selected_btn == 1) ? CANCEL : CANCEL_white;
+          if (cs) {
+            CANCEL_rect_text.x = CANCEL_rect.x + btn_w / 2 - cs->w / 2;
+            CANCEL_rect_text.y = CANCEL_rect.y + btn_h / 2 - cs->h / 2;
+            SDL_BlitSurface(cs, NULL, screen, &CANCEL_rect_text);
+          }
+        }
+      }
 
       Text.y = screen->h / 2;
       Text.w = Text.h =  0; 
@@ -1456,8 +1679,10 @@ int CreateNewWordList(void)
   TuxInput_EndSession();
 
 
-  /* Creating file, if possible */
-  if (save == 1)
+  /* Creating file, if possible (reject path separators / traversal) */
+  if (save == 1 && wordlist[0] != '\0' &&
+      !strchr(wordlist, '/') && !strchr(wordlist, '\\') &&
+      strstr(wordlist, "..") == NULL)
   {
     snprintf(fn, sizeof(fn), "%s/%s.txt", wordsDir, wordlist);
     DEBUGCODE{ fprintf(stderr, "File to be saved: %s\n", fn); }
@@ -1535,24 +1760,36 @@ int ChooseRemoveList(char *name, char *filename)
   Directions = BlackOutline(_("Do you want to delete this wordlist:"), 18, &white);
   wordname = BlackOutline(name, 18, &white);
 
-  SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
+  if (!screen) return 0;
+  if (CurrentBkgd())
+    SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
 
-  OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
-  OK_rect.w = OK_button ? OK_button->w : 0;
-  OK_rect.h = OK_button ? OK_button->h : 0;
-  if (OK_button) SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
-  OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
-  OK_rect_text.y =  screen->h/3 * 2 + (OK ? OK->h/2 : 0);
-  if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
+  {
+    int btn_w = OK_button ? OK_button->w : 180;
+    int btn_h = OK_button ? OK_button->h : 60;
+    int gap = 24;
+    if (btn_w * 2 + gap > screen->w - 20)
+      btn_w = (screen->w - 20 - gap) / 2;
+    if (btn_w < 80) btn_w = 80;
+    if (screen->h * 2 / 3 + btn_h > screen->h - 8)
+      btn_h = screen->h - 8 - screen->h * 2 / 3;
+    if (btn_h < 32) btn_h = 32;
+    OK_rect.w = btn_w; OK_rect.h = btn_h;
+    OK_rect.x = screen->w / 2 - btn_w - gap / 2;
+    OK_rect.y = screen->h * 2 / 3;
+    if (OK_button) SDL_BlitSurfaceScaled(OK_button, NULL, screen, &OK_rect, SDL_SCALEMODE_LINEAR);
+    OK_rect_text.x = OK_rect.x + btn_w / 2 - (OK_white ? OK_white->w / 2 : 0);
+    OK_rect_text.y = OK_rect.y + btn_h / 2 - (OK_white ? OK_white->h / 2 : 0);
+    if (OK_white) SDL_BlitSurface(OK_white, NULL, screen, &OK_rect_text);
 
-  CANCEL_rect.x = screen->w/4 * 2;
-  CANCEL_rect.y = screen->h/3 * 2;
-  CANCEL_rect.w = CANCEL_button ? CANCEL_button->w : 0;
-  CANCEL_rect.h = CANCEL_button ? CANCEL_button->h : 0;
-  if (CANCEL_button) SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
-  CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
-  CANCEL_rect_text.y =  screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
-  if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+    CANCEL_rect.w = btn_w; CANCEL_rect.h = btn_h;
+    CANCEL_rect.x = screen->w / 2 + gap / 2;
+    CANCEL_rect.y = screen->h * 2 / 3;
+    if (CANCEL_button) SDL_BlitSurfaceScaled(CANCEL_button, NULL, screen, &CANCEL_rect, SDL_SCALEMODE_LINEAR);
+    CANCEL_rect_text.x = CANCEL_rect.x + btn_w / 2 - (CANCEL_white ? CANCEL_white->w / 2 : 0);
+    CANCEL_rect_text.y = CANCEL_rect.y + btn_h / 2 - (CANCEL_white ? CANCEL_white->h / 2 : 0);
+    if (CANCEL_white) SDL_BlitSurface(CANCEL_white, NULL, screen, &CANCEL_rect_text);
+  }
 
   Directions_rect.x = screen->w/2 - (Directions ? Directions->w/2 : 0);
   Directions_rect.y = screen->h/3;
@@ -1579,7 +1816,12 @@ int ChooseRemoveList(char *name, char *filename)
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
-          exit(0);
+          {
+            SDL_Event qe = { .type = SDL_EVENT_QUIT };
+            SDL_PushEvent(&qe);
+            result = 0;
+            stop = 1;
+          }
           break;
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN: 
@@ -1589,7 +1831,7 @@ int ChooseRemoveList(char *name, char *filename)
             result = 1;	
             stop = 1;
           }
-          if (inRect(CANCEL_rect, event.button.x, event.button.y))
+          else if (inRect(CANCEL_rect, event.button.x, event.button.y))
           {
             result = 0;
             stop = 1;
@@ -1597,7 +1839,30 @@ int ChooseRemoveList(char *name, char *filename)
           break;
 
         case SDL_EVENT_KEY_DOWN:
-          if (event.key.key == SDLK_ESCAPE)
+          if (event.key.key == SDLK_F5)
+          {
+            if (!event.key.repeat)
+            {
+              ToggleTTS();
+              if (settings.tts)
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s %s",
+                            _("Do you want to delete this wordlist:"), name ? _(name) : "");
+            }
+          }
+          else if (event.key.key == SDLK_F9)
+          {
+            if (!event.key.repeat)
+              ToggleBraille();
+          }
+          else if (event.key.key == SDLK_F10)
+          {
+            if (!event.key.repeat)
+            {
+              SwitchScreenMode();
+              redraw = 1;
+            }
+          }
+          else if (event.key.key == SDLK_ESCAPE)
           {
             result = 0;
             stop = 1;
@@ -1635,12 +1900,33 @@ int ChooseRemoveList(char *name, char *filename)
     {
       if (!screen)
         break;
-      OK_rect.x = screen->w/4; OK_rect.y = screen->h/3 * 2;
-      OK_rect_text.x = screen->w/4 + ((OK_button ? OK_button->w : 0)/2) - (OK ? OK->w/2 : 0);
-      OK_rect_text.y = screen->h/3 * 2 + (OK ? OK->h/2 : 0);
-      CANCEL_rect.x = screen->w/4 * 2; CANCEL_rect.y = screen->h/3 * 2;
-      CANCEL_rect_text.x = screen->w/4 * 2 + ((CANCEL_button ? CANCEL_button->w : 0)/2 - (CANCEL ? CANCEL->w/2 : 0));
-      CANCEL_rect_text.y = screen->h/3 * 2 + (CANCEL ? CANCEL->h/2 : 0);
+      {
+        int btn_w = OK_button ? OK_button->w : 180;
+        int btn_h = OK_button ? OK_button->h : 60;
+        int gap = 24;
+        if (btn_w * 2 + gap > screen->w - 20)
+          btn_w = (screen->w - 20 - gap) / 2;
+        if (btn_w < 80) btn_w = 80;
+        if (screen->h * 2 / 3 + btn_h > screen->h - 8)
+          btn_h = screen->h - 8 - screen->h * 2 / 3;
+        if (btn_h < 32) btn_h = 32;
+        OK_rect.w = btn_w; OK_rect.h = btn_h;
+        OK_rect.x = screen->w / 2 - btn_w - gap / 2;
+        OK_rect.y = screen->h * 2 / 3;
+        {
+          SDL_Surface *os = (selected_btn == 0) ? OK : OK_white;
+          OK_rect_text.x = OK_rect.x + btn_w / 2 - (os ? os->w / 2 : 0);
+          OK_rect_text.y = OK_rect.y + btn_h / 2 - (os ? os->h / 2 : 0);
+        }
+        CANCEL_rect.w = btn_w; CANCEL_rect.h = btn_h;
+        CANCEL_rect.x = screen->w / 2 + gap / 2;
+        CANCEL_rect.y = screen->h * 2 / 3;
+        {
+          SDL_Surface *cs = (selected_btn == 1) ? CANCEL : CANCEL_white;
+          CANCEL_rect_text.x = CANCEL_rect.x + btn_w / 2 - (cs ? cs->w / 2 : 0);
+          CANCEL_rect_text.y = CANCEL_rect.y + btn_h / 2 - (cs ? cs->h / 2 : 0);
+        }
+      }
       Directions_rect.x = screen->w/2 - (Directions ? Directions->w/2 : 0);
       Directions_rect.y = screen->h/3;
       wordname_rect.x = screen->w/2 - (wordname ? wordname->w/2 : 0);
@@ -1649,11 +1935,11 @@ int ChooseRemoveList(char *name, char *filename)
       if (CurrentBkgd())
         SDL_BlitSurface(CurrentBkgd(), NULL, screen, NULL);
       if (OK_button)
-        SDL_BlitSurface(OK_button, NULL, screen, &OK_rect);
+        SDL_BlitSurfaceScaled(OK_button, NULL, screen, &OK_rect, SDL_SCALEMODE_LINEAR);
       if ((selected_btn == 0) ? OK : OK_white)
         SDL_BlitSurface((selected_btn == 0) ? OK : OK_white, NULL, screen, &OK_rect_text);
       if (CANCEL_button)
-        SDL_BlitSurface(CANCEL_button, NULL, screen, &CANCEL_rect);
+        SDL_BlitSurfaceScaled(CANCEL_button, NULL, screen, &CANCEL_rect, SDL_SCALEMODE_LINEAR);
       if ((selected_btn == 1) ? CANCEL : CANCEL_white)
         SDL_BlitSurface((selected_btn == 1) ? CANCEL : CANCEL_white, NULL, screen, &CANCEL_rect_text);
       if (Directions)

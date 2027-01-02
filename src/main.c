@@ -160,6 +160,7 @@ int main(int argc, char *argv[])
          {
 			 settings.tts = 0;
 			 text_to_speech_status = 0;
+			 suppress_startup_tts_hint = 1;
 		 }
 
       if (  (strcmp(argv[i], "-b") == 0)
@@ -216,7 +217,9 @@ int main(int argc, char *argv[])
   lib_flags |= SDL_INIT_AUDIO;
 
   /* Init espeak-ng FIRST so it opens its audio path before SDL3_mixer. */
-  T4K_Tts_init();
+  tts_initialized = T4K_Tts_init();
+  if (!tts_initialized)
+    fprintf(stderr, "Warning: T4K_Tts_init() failed at startup; pressing F5 will retry.\n");
 
   LibInit(lib_flags); /* calls SDL_Init(), TTF_Init(), some other settings */
   GraphicsInit(); /* calls SDL_SetVideoMode(), a few others     */

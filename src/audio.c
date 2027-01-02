@@ -31,7 +31,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "globals.h"
 #include "funcs.h"
 
-extern Mix_Music* sounds[];
+extern Mix_Chunk* sounds[];
 
 static Mix_Music* defaultMusic = NULL; // holds music for audioMusicLoad/unload
 
@@ -46,6 +46,8 @@ void PlaySound(Mix_Chunk* snd)
 void playsound(int snd)
 {
 #ifndef NOSOUND
+	if (!settings.sys_sound)
+		return;
 	if (snd < 0 || snd >= NUM_SOUNDS || !sounds[snd])
 		return;
 	T4K_PlaySound(sounds[snd]);

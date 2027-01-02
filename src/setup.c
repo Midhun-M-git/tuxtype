@@ -111,6 +111,22 @@ void GraphicsInit(void)
 
   SDL_SetWindowMinimumSize(window, RES_X, RES_Y);
 
+  /* Let the compositor (especially Wayland fullscreen) commit the real window
+   * size before allocating the software screen surface and prerendering assets. */
+  SDL_SyncWindow(window);
+  if (settings.fullscreen == 1)
+  {
+    int actual_w = 0, actual_h = 0;
+    SDL_GetWindowSize(window, &actual_w, &actual_h);
+    if (actual_w > 0 && actual_h > 0)
+    {
+      w = actual_w;
+      h = actual_h;
+      fs_res_x = actual_w;
+      fs_res_y = actual_h;
+    }
+  }
+
   renderer = SDL_CreateRenderer(window, NULL);
   if (!renderer)
   {
@@ -537,12 +553,16 @@ int SetupPaths(const char* theme_dir)
   }
 
   /* Now look for theme directory: */
-  if (theme_dir != NULL)
+  if (theme_dir != NULL && theme_dir[0] != '\0' &&
+      !strchr(theme_dir, '/') && !strchr(theme_dir, '\\') &&
+      strstr(theme_dir, "..") == NULL)
   {
     char full_theme_path[FNLEN];
     char theme_settings_path[FNLEN];
 
-    sprintf(full_theme_path, "%s/themes/%s", settings.default_data_path, theme_dir);
+    if (snprintf(full_theme_path, sizeof(full_theme_path), "%s/themes/%s",
+                 settings.default_data_path, theme_dir) >= (int)sizeof(full_theme_path))
+      full_theme_path[0] = '\0';
 
     DEBUGCODE
     {
@@ -653,7 +673,7 @@ int SetupPaths(const char* theme_dir)
   #else
     {
       const char *xdg_dir = getenv("XDG_CONFIG_HOME");
-      if (xdg_dir != NULL)
+      if (xdg_dir != NULL && xdg_dir[0] != '\0')
         snprintf(fn, FNLEN - 1, (const char*)"%s/tuxtype", xdg_dir);
       else
       {
@@ -742,6 +762,7 @@ static void seticon(void)
 
 void Cleanup(void)
 {
+  T4K_UnloadMenus();
   FreeBothBkgds();
   T4K_Tts_cleanup();
   if (screen)

@@ -146,6 +146,7 @@ int braille_load_theme_map(const char *theme_name, int use_english)
 
     /* Any remaining theme whose keyboard uses Latin script falls back to English Braille */
     if (strcmp(theme_name, "russian") != 0 &&
+        strcmp(theme_name, "armenian") != 0 &&
         strcmp(theme_name, "ukrainian") != 0 &&
         strcmp(theme_name, "belarussian") != 0 &&
         strcmp(theme_name, "bulgarian") != 0 &&
@@ -232,6 +233,8 @@ int braille_validate_keys(const char *keys)
         if (c < 0x21 || c > 0x7E)
             return 0;
         if (c >= 'A' && c <= 'Z')
+            return 0;
+        if (c == 'g' || c == ';')
             return 0;
         for (j = i + 1; j < 6; j++)
         {
@@ -359,18 +362,24 @@ void SetupBrailleKeys(void)
 
     while (!stop)
     {
-        while (SDL_PollEvent(&ev))
+        int have_ev = redraw ? SDL_PollEvent(&ev) : SDL_WaitEventTimeout(&ev, 25);
+        while (have_ev)
         {
             if (HandleWindowResizeEvent(&ev))
             {
                 surf_screen = T4K_GetScreen();
                 redraw = 1;
+                have_ev = SDL_PollEvent(&ev);
                 continue;
             }
             switch (ev.type)
             {
                 case SDL_EVENT_QUIT:
                     stop = 1;
+                    break;
+
+                case SDL_EVENT_WINDOW_EXPOSED:
+                    T4K_PresentScreen();
                     break;
 
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -398,11 +407,17 @@ void SetupBrailleKeys(void)
                     {
                         if (braille_validate_keys(draft))
                         {
-                        memcpy(settings.braille_keys, draft, 6);
-                        settings.braille_keys[6] = '\0';
-                        SaveSettings();
-                        T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Braille keys saved."));
-                        stop = 1;
+                            memcpy(settings.braille_keys, draft, 6);
+                            settings.braille_keys[6] = '\0';
+                            SaveSettings();
+                            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Braille keys saved."));
+                            stop = 1;
+                        }
+                        else
+                        {
+                            snprintf(status_msg, sizeof(status_msg), "%s", _("Invalid Braille keys. Choose 6 unique keys."));
+                            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", status_msg);
+                            redraw = 1;
                         }
                     }
                     else if (inRect(btn_rects[1], mx, my))
@@ -424,6 +439,9 @@ void SetupBrailleKeys(void)
                 case SDL_EVENT_KEY_DOWN:
                 {
                     SDL_Keycode key = ev.key.key;
+
+                    if (ev.key.repeat)
+                        break;
 
                     if (key == SDLK_F5)
                     {
@@ -487,6 +505,12 @@ void SetupBrailleKeys(void)
                                 T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", _("Braille keys saved."));
                                 stop = 1;
                             }
+                            else
+                            {
+                                snprintf(status_msg, sizeof(status_msg), "%s", _("Invalid Braille keys. Choose 6 unique keys."));
+                                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", status_msg);
+                                redraw = 1;
+                            }
                         }
                         else if (focus == FOCUS_RESET)
                         {
@@ -519,6 +543,16 @@ void SetupBrailleKeys(void)
 
                         if (ch >= 'A' && ch <= 'Z')
                             ch = (char)(ch + ('a' - 'A'));
+
+                        if (ch == 'g' || ch == ';')
+                        {
+                            char up = (ch >= 'a' && ch <= 'z') ? (char)(ch - ('a' - 'A')) : ch;
+                            snprintf(status_msg, sizeof(status_msg),
+                                     _("Key %c is reserved and cannot be used."), up);
+                            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", status_msg);
+                            redraw = 1;
+                            break;
+                        }
 
                         for (i = 0; i < 6; i++)
                         {
@@ -554,6 +588,7 @@ void SetupBrailleKeys(void)
                 default:
                     break;
             }
+            have_ev = SDL_PollEvent(&ev);
         }
 
         if (!stop && redraw)
@@ -713,8 +748,6 @@ void SetupBrailleKeys(void)
             T4K_PresentScreen();
             redraw = 0;
         }
-
-        SDL_Delay(30);
     }
 
     if (btn_img) SDL_FreeSurface(btn_img);

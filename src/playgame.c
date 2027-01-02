@@ -156,6 +156,7 @@ static void fish_hint(wchar_t *dest, const wchar_t *word, int typed)
 static int tux_max_width = 0;                // the max width of the images of tux
 static int number_max_w = 0;                 // the max width of a number image
 static SDL_AtomicInt tts_announcer_switch = {1};
+static SDL_AtomicInt tts_announcer_stop = {0};
 static int braille_letter_pos=0;
 
 //static SDL_Surface* background = NULL;
@@ -426,7 +427,7 @@ int PlayCascade(int diflevel)
       EraseSprite( tux_object.spr[tux_object.state][tux_object.facing], tux_object.x, tux_object.y );
 
       /* --- Poll input queue, get keyboard info --- */
-      while (SDL_PollEvent(&event))
+      while (playing_level && SDL_PollEvent(&event))
       {
         if (HandleWindowResizeEvent(&event))
         {
@@ -434,6 +435,10 @@ int PlayCascade(int diflevel)
           ResetBlitQueue();
           DrawBackground();
           ResetObjects();
+          fishies = 0;
+          splats = 0;
+          braille_iter = 0;
+          pressed_letters[0] = L'\0';
           SDL_SetAtomicInt(&tts_announcer_switch, 1);
           if (!tts_announcer_thread)
             tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
@@ -441,7 +446,12 @@ int PlayCascade(int diflevel)
         }
         if ( event.type == SDL_EVENT_QUIT )
         {
-          exit(0); /* FIXME does memory get cleaned up properly if we do this? */
+          SDL_Event qe = { .type = SDL_EVENT_QUIT };
+          SDL_PushEvent(&qe);
+          playing_level = 0;
+          still_playing = 0;
+          quitting = 1;
+          break;
         }
         else if (event.type == SDL_EVENT_TEXT_INPUT)
         {
@@ -462,20 +472,25 @@ int PlayCascade(int diflevel)
           switch (event.key.key)
           {
               case SDLK_F11:
-                SDL_SaveBMP(screen, "screenshot.bmp");
+                if (!event.key.repeat)
+                  SDL_SaveBMP(screen, "screenshot.bmp");
                 handled_control = true;
                 break;
 
               case SDLK_F5:
-                ToggleTTS();
+                if (!event.key.repeat)
+                  ToggleTTS();
                 handled_control = true;
                 break;
 
               case SDLK_F9:
-                ToggleBraille();
-                TuxInput_SetBrailleMode(settings.braille != 0);
-                braille_iter = 0;
-                pressed_letters[0] = L'\0';
+                if (!event.key.repeat)
+                {
+                  ToggleBraille();
+                  TuxInput_SetBrailleMode(settings.braille != 0);
+                  braille_iter = 0;
+                  pressed_letters[0] = L'\0';
+                }
                 handled_control = true;
                 break;
 
@@ -497,16 +512,23 @@ int PlayCascade(int diflevel)
 				break;
 
               case SDLK_F10:
-                /* Stop TTS thread before ResetObjects()/SwitchScreenMode() frees screen/words */
-                stop_tts_announcer();
-                ResetBlitQueue();
-                //numupdates = 0;
-                SwitchScreenMode();
-                DrawBackground();
-                ResetObjects();
-                SDL_SetAtomicInt(&tts_announcer_switch, 1);
-                if (!tts_announcer_thread)
-                  tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
+                if (!event.key.repeat)
+                {
+                  /* Stop TTS thread before ResetObjects()/SwitchScreenMode() frees screen/words */
+                  stop_tts_announcer();
+                  ResetBlitQueue();
+                  //numupdates = 0;
+                  SwitchScreenMode();
+                  DrawBackground();
+                  ResetObjects();
+                  fishies = 0;
+                  splats = 0;
+                  braille_iter = 0;
+                  pressed_letters[0] = L'\0';
+                  SDL_SetAtomicInt(&tts_announcer_switch, 1);
+                  if (!tts_announcer_thread)
+                    tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
+                }
                 handled_control = true;
                 break;
 
@@ -529,28 +551,40 @@ int PlayCascade(int diflevel)
 				break;				
 
               case SDLK_ESCAPE:
-				stop_tts_announcer();
-				T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Game Paused."));
-                
-                /* Pause() returns 1 if quitting, */
-                /* 0 if returning to game:        */                
-                if (Pause() == 1)
-                {
-                  playing_level = 0;
-                  still_playing = 0;
-                  quitting = 1;
-                }
-                else  /* Returning to game */
-                {
-				  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Pause Released!"));
-				  //Call announcer function in thread which annonces the word to type
+				{
+				  int old_w = screen ? screen->w : 0;
+				  int old_h = screen ? screen->h : 0;
 				  stop_tts_announcer();
-				  SDL_SetAtomicInt(&tts_announcer_switch, 1);
-				  if (!tts_announcer_thread)
-					tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
-				  DrawBackground();
+				  T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Game Paused."));
+
+				  /* Pause() returns 1 if quitting, */
+				  /* 0 if returning to game:        */
+				  if (Pause() == 1)
+				  {
+				    playing_level = 0;
+				    still_playing = 0;
+				    quitting = 1;
+				  }
+				  else  /* Returning to game */
+				  {
+				    T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Pause Released!"));
+				    ResetBlitQueue();
+				    DrawBackground();
+				    if (screen && (screen->w != old_w || screen->h != old_h))
+				    {
+				      ResetObjects();
+				      fishies = 0;
+				      splats = 0;
+				      braille_iter = 0;
+				      pressed_letters[0] = L'\0';
+				    }
+				    stop_tts_announcer();
+				    SDL_SetAtomicInt(&tts_announcer_switch, 1);
+				    if (!tts_announcer_thread)
+				      tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", &struct_with_data_address);
+				  }
+				  handled_control = true;
 				}
-                handled_control = true;
                 break;
 
               default:
@@ -643,18 +677,17 @@ int PlayCascade(int diflevel)
           playing_level = 0;
           still_playing = 0;
         }
+        else if (fish_left <= 0)
+        {
+          won_level = 1;
+          playing_level = 0;
+          curlevel++;
+          setup_new_level = 1;
+          still_playing = 1;
+        }
       }
       else
         fish_left = 1; // in practice there is always 1 fish left!
-
-      if (fish_left <= 0)
-      {
-        won_level = 1;
-        playing_level = 0;
-        curlevel++;
-        setup_new_level = 1;
-        still_playing = 1;
-      }
 
       if (!quitting) 
       {
@@ -773,6 +806,30 @@ int PlayCascade(int diflevel)
 
       for ( i=0; i<= done_frames; i++ ) 
       {
+        while (SDL_PollEvent(&event))
+        {
+          if (HandleGlobalAccessibilityKey(&event))
+          {
+            TuxInput_SetBrailleMode(settings.braille != 0);
+            continue;
+          }
+          if (event.type == SDL_EVENT_QUIT)
+          {
+            still_playing = 0;
+            quitting = 1;
+            i = done_frames + 1;
+            break;
+          }
+          if (event.type == SDL_EVENT_KEY_DOWN &&
+              (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_SPACE ||
+               event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER))
+          {
+            i = done_frames + 1;
+            break;
+          }
+        }
+        if (i > done_frames)
+          break;
         temp_text_count = (temp_text_count+1) % temp_text_frames;
 
         text_rect.y -= END_FRAME_DY;
@@ -787,8 +844,12 @@ int PlayCascade(int diflevel)
 
         DrawSprite( tux_object.spr[tux_object.state][tux_object.facing], tux_object.x, tux_object.y );
         DrawObject(temp_text[temp_text_count], text_rect.x, y_not);
-        DrawObject(level[diflevel], 1, 1);
-        draw_bar(curlevel - 1, diflevel, curlives, oldlives, fish_left, oldfish_left);
+        {
+          int lvl_idx = (diflevel >= 0 && diflevel < NUM_LEVELS) ? diflevel : (NUM_LEVELS - 1);
+          if (level[lvl_idx])
+            DrawObject(level[lvl_idx], 1, 1);
+        }
+        draw_bar(won_level ? (curlevel - 1) : curlevel, diflevel, curlives, oldlives, fish_left, oldfish_left);
 
         next_tux_frame();
 //        SNOW_update();
@@ -1979,32 +2040,35 @@ static int tts_announcer(void *struct_address)
 		if (fishies < 0) fishies = 0;
 		if (fishies > MAX_FISHIES_HARD) fishies = MAX_FISHIES_HARD;
 
-		if(SDL_GetAtomicInt(&tts_announcer_switch) == 0)
+		if (SDL_GetAtomicInt(&tts_announcer_stop) ||
+		    SDL_GetAtomicInt(&tts_announcer_switch) == 0)
 			goto end;
 		else if (!settings.tts)
 		{
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
 			SDL_Delay(100);
 			continue;
 		}
 		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 2)
 		{
-			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"fish_left %d!",fish_left);
+			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,gettext("%d fish left!"),fish_left);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
+			SDL_CompareAndSwapAtomicInt(&tts_announcer_switch, 2, 1);
 		}
 		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 3)
 		{
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%d lives remaining!",curlives);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
+			SDL_CompareAndSwapAtomicInt(&tts_announcer_switch, 3, 1);
 		}			
 		
 		
 		//Wait to finish saying the previus word	
 		T4K_Tts_wait();
+		if (SDL_GetAtomicInt(&tts_announcer_stop) ||
+		    SDL_GetAtomicInt(&tts_announcer_switch) == 0)
+			goto end;
 		
 		
 		//Checking the typed
@@ -2126,9 +2190,12 @@ static int tts_announcer(void *struct_address)
 static void stop_tts_announcer()
 {
 	if (tts_announcer_thread) {
+		SDL_SetAtomicInt(&tts_announcer_stop, 1);
 		SDL_SetAtomicInt(&tts_announcer_switch, 0);
+		T4K_Tts_stop(); /* unblock T4K_Tts_wait() immediately */
 		SDL_WaitThread(tts_announcer_thread, NULL);
 		tts_announcer_thread = NULL;
+		SDL_SetAtomicInt(&tts_announcer_stop, 0);
 	}
 }
 

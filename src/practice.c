@@ -332,14 +332,9 @@ int Phrases(wchar_t* pphrase )
           tmpsurf = NULL;
         }
 
-        /* Update timer: */
-        tmpsurf = BlackOutline(time_str, fontsize, &white);
-        if (tmpsurf)
-        {
-          SDL_BlitSurface(tmpsurf, NULL, screen, &time_rect);
-          SDL_FreeSurface(tmpsurf);
-          tmpsurf = NULL;
-        }
+        /* Update all stats after redraw/resize/Pause/line-wrap: */
+        update_stats_surfaces(time_str, chars_typed_str, cpm_str, wpm_str,
+                              errors_str, accuracy_str);
         
         //Announce the word with re-draw
         /* Fix: Don't pass raw phrase wchar_t (contains literal spaces that TTS reads
@@ -417,7 +412,7 @@ int Phrases(wchar_t* pphrase )
     }
     
 	
-    while  (SDL_PollEvent(&event))
+    while (!quit && SDL_PollEvent(&event))
     {
       wchar_t typed_chars[64];
       size_t typed_count = 0;
@@ -444,38 +439,55 @@ int Phrases(wchar_t* pphrase )
         switch (event.key.key)
         {
           case SDLK_ESCAPE:
-            /* Announce game pause before opening menu */
-            T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", gettext("Game Paused."));
-
-            if (Pause() == 1)
-              quit = 1;
-            else
             {
-              /* Announce pause released when returning to game */
-              T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", gettext("Pause Released!"));
+              int old_w = screen ? screen->w : 0;
+              int old_h = screen ? screen->h : 0;
+              /* Announce game pause before opening menu */
+              T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", gettext("Game Paused."));
+
+              if (Pause() == 1)
+                quit = 1;
+              else
+              {
+                if (screen && (screen->w != old_w || screen->h != old_h))
+                {
+                  recalc_positions();
+                  create_labels();
+                  TuxInput_SetInputArea(&user_text_rect);
+                }
+                /* Announce pause released when returning to game */
+                T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", gettext("Pause Released!"));
+              }
+              state = 1;
+              handled_control = true;
             }
-            state = 1;
-            handled_control = true;
             break;
 
           case SDLK_F10:
-            SwitchScreenMode();
-            recalc_positions();
-            create_labels();
-            TuxInput_SetInputArea(&user_text_rect);
-            state = 1;
+            if (!event.key.repeat)
+            {
+              SwitchScreenMode();
+              recalc_positions();
+              create_labels();
+              TuxInput_SetInputArea(&user_text_rect);
+              state = 1;
+            }
             handled_control = true;
             break;
 
           case SDLK_F5:
-            ToggleTTS();
+            if (!event.key.repeat)
+              ToggleTTS();
             handled_control = true;
             break;
 
           case SDLK_F9:
-            ToggleBraille();
-            TuxInput_SetBrailleMode(settings.braille != 0);
-            state = 1;
+            if (!event.key.repeat)
+            {
+              ToggleBraille();
+              TuxInput_SetBrailleMode(settings.braille != 0);
+              state = 1;
+            }
             handled_control = true;
             break;
 
@@ -677,7 +689,28 @@ int Phrases(wchar_t* pphrase )
           cursor += (int)match_advance;
           correct_chars++;
           ascii_mismatch_streak = 0;
+          layout_hint_spoken = 0;
           sync_braille_letter_pos(phrases[cur_phrase], cursor);
+
+          /* Update stats AFTER incrementing correct_chars so HUD and TTS
+           * report the true final count (not off-by-one). */
+          snprintf(time_str, sizeof(time_str), "%.2f %s", (float) total / 1000.0f, _("sec"));
+          snprintf(chars_typed_str, sizeof(chars_typed_str), "%d", correct_chars);
+          if (total > 0)
+          {
+            snprintf(cpm_str, sizeof(cpm_str), "%.1f", (float) correct_chars / ((float)total / 60000.0f));
+            snprintf(wpm_str, sizeof(wpm_str), "%.1f", ((float) correct_chars / 5.0f) / ((float) total / 60000.0f));
+          }
+          else
+          {
+            snprintf(cpm_str, sizeof(cpm_str), "0.0");
+            snprintf(wpm_str, sizeof(wpm_str), "0.0");
+          }
+          snprintf(errors_str, sizeof(errors_str), "%d", wrong_chars);
+          accuracy = (correct_chars + wrong_chars == 0)
+                       ? 1.0f
+                       : (float)correct_chars / ((float)(correct_chars + wrong_chars));
+          snprintf(accuracy_str, sizeof(accuracy_str), "%.1f%%", accuracy * 100.0f);
           
           /* --------- Announcing the next word to Type --------------------------*/
           if (phrases[cur_phrase][cursor - 1] == L' ')
@@ -726,7 +759,7 @@ int Phrases(wchar_t* pphrase )
           /* If player has completed phrase, celebrate! */
           if (cursor == wcslen(phrases[cur_phrase]))
           {
-			/* Annoncing the result */ 
+			/* Announcing the result (keep original msgid to preserve 34 translations) */
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,
 			      gettext("Wow. you completed sentence with %s characters in \
 			      %s time, your speed is %s word per minut and \
@@ -742,6 +775,18 @@ int Phrases(wchar_t* pphrase )
               {
                 while (SDL_PollEvent(&event))
                 {
+                  if (HandleGlobalAccessibilityKey(&event))
+                  {
+                    TuxInput_SetBrailleMode(settings.braille != 0);
+                    continue;
+                  }
+                  if (HandleWindowResizeEvent(&event))
+                  {
+                    recalc_positions();
+                    create_labels();
+                    TuxInput_SetInputArea(&user_text_rect);
+                    continue;
+                  }
                   if (event.type == SDL_EVENT_QUIT)
                   {
                     done = 1;
@@ -930,8 +975,6 @@ int Phrases(wchar_t* pphrase )
   }while (!quit);  /* ------- End of main event loop ------------- */
 
   TuxInput_EndSession();
-
-  savekeyboard();
 
   practice_unload_media();
 
@@ -1340,7 +1383,7 @@ static int load_phrases(const char* phrase_file)
 {
   int found = 0;
   int num_phrases = 0;
-  char buf[MAX_PHRASE_LENGTH];
+  char buf[MAX_PHRASE_LENGTH * 4];
   FILE* fp;
   char fn[FNLEN];
 

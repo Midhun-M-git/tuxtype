@@ -7,5 +7,7 @@ SDL_Thread *tts_announcer_thread;
 
 
 int  text_to_speech_status=0;
+int  tts_initialized=0;
+int  suppress_startup_tts_hint=0;
 
 struct braille_dict braille_key_value_map[100];

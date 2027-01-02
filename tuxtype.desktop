@@ -15,5 +15,7 @@ Icon=tuxtype
 Terminal=false
 Type=Application
 StartupNotify=true
+StartupWMClass=tuxtype
 Categories=Education;
+Keywords=typing;keyboard;accessibility;braille;education;kids;
 X-Ubuntu-Gettext-Domain=tuxtype

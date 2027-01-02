@@ -69,14 +69,30 @@ jobs:
         mkdir TuxType-Windows
         # Copy Executable and Library
         cp tuxtype/build/src/TuxType.exe TuxType-Windows/
-        cp t4kcommon/build/src/libt4k_common.dll TuxType-Windows/
-        
-        # Copy necessary MSYS2 DLLs using ldd to trace dependencies
-        # (A simple script to extract DLLs from the ucrt64/bin folder)
+        if [ -f t4kcommon/build/src/libt4k_common.dll ]; then
+          cp t4kcommon/build/src/libt4k_common.dll TuxType-Windows/
+        elif [ -f /ucrt64/bin/libt4k_common.dll ]; then
+          cp /ucrt64/bin/libt4k_common.dll TuxType-Windows/
+        elif [ -f /ucrt64/lib/libt4k_common.dll ]; then
+          cp /ucrt64/lib/libt4k_common.dll TuxType-Windows/
+        fi
+
+        # Copy all runtime DLLs (including libt4k_common and transitive deps)
         ldd TuxType-Windows/TuxType.exe | grep '\/ucrt64\/bin' | awk '{print $3}' | xargs -I '{}' cp '{}' TuxType-Windows/ || true
+        if [ -f TuxType-Windows/libt4k_common.dll ]; then
+          ldd TuxType-Windows/libt4k_common.dll | grep '\/ucrt64\/bin' | awk '{print $3}' | xargs -I '{}' cp -u '{}' TuxType-Windows/ || true
+        fi
+        for dll in TuxType-Windows/*.dll; do
+          ldd "$dll" 2>/dev/null | grep '\/ucrt64\/bin' | awk '{print $3}' | xargs -I '{}' cp -u '{}' TuxType-Windows/ 2>/dev/null || true
+        done
         
         # Copy Data Directory
         cp -r tuxtype/data TuxType-Windows/data
+
+        # Copy espeak-ng voice data so TTS works without MSYS2 installed
+        if [ -d /ucrt64/share/espeak-ng-data ]; then
+          cp -r /ucrt64/share/espeak-ng-data TuxType-Windows/espeak-ng-data
+        fi
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4

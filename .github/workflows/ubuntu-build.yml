@@ -86,6 +86,16 @@ jobs:
           -DHAVE_LIBSPEECHD=ON
         make -j$(nproc)
 
+    - name: Run smoke checks
+      run: |
+        cd tuxtype
+        ./build-espeak/src/tuxtype --version
+        ./build-speechd/src/tuxtype --version
+        for po in po/*.po; do msgfmt --check -o /dev/null "$po"; done
+        if command -v desktop-file-validate >/dev/null 2>&1; then
+          desktop-file-validate tuxtype.desktop
+        fi
+
     - name: Upload espeak build artifact
       uses: actions/upload-artifact@v4
       with:

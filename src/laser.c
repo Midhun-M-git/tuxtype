@@ -88,6 +88,7 @@ static city_type cities[NUM_CITIES];
 static laser_type laser;
 
 static SDL_AtomicInt tts_announcer_switch = {1};
+static SDL_AtomicInt tts_announcer_stop = {0};
 static int braille_letter_pos = 0;
 
 /* Local function prototypes: */
@@ -238,9 +239,11 @@ int PlayLaserGame(int diff_level)
 			}
 
 			if (event.type == SDL_EVENT_QUIT) {
-				/* Window close event - quit! */
-				exit(0);
-	      
+				/* Window close event - quit cleanly so Cleanup() runs */
+				SDL_Event qe = { .type = SDL_EVENT_QUIT };
+				SDL_PushEvent(&qe);
+				quit = 1;
+				break;
 			}
 			else if (event.type == SDL_EVENT_TEXT_INPUT)
 			{
@@ -259,7 +262,7 @@ int PlayLaserGame(int diff_level)
 			{
 				bool handled_control = false;
 				key = event.key.key;
-				if (key == SDLK_F10) 
+				if (key == SDLK_F10 && !event.key.repeat)
                                 {
 				  stop_tts_announcer();
 				  SwitchScreenMode();
@@ -270,17 +273,17 @@ int PlayLaserGame(int diff_level)
 				    tts_announcer_thread = SDL_CreateThread(tts_announcer, "tts", NULL);
 				  handled_control = true;
                                 }
-				if (key == SDLK_F11)
+				if (key == SDLK_F11 && !event.key.repeat)
 				{
 					SDL_SaveBMP( screen, "laser.bmp");
 					handled_control = true;
 				}
-				if (key == SDLK_F5)
+				if (key == SDLK_F5 && !event.key.repeat)
 				{
 					ToggleTTS();
 					handled_control = true;
 				}
-				if (key == SDLK_F9)
+				if (key == SDLK_F9 && !event.key.repeat)
 				{
 					ToggleBraille();
 					TuxInput_SetBrailleMode(settings.braille != 0);
@@ -504,9 +507,12 @@ int PlayLaserGame(int diff_level)
 					tux_anim_frame = ANIM_FRAME_START;
 				}
 
-				/* Increment score: */
-
-				laser_add_score( (diff_level+1) * 5 * ((screen->h - comets[lowest].y)/20 ));
+				/* Increment score (never negative on vertical resize): */
+				{
+					int dist = screen->h - comets[lowest].y;
+					int bonus = (dist > 0) ? ((diff_level + 1) * 5 * (dist / 20)) : 0;
+					laser_add_score(bonus);
+				}
 
 			} else {
 
@@ -594,24 +600,27 @@ int PlayLaserGame(int diff_level)
 	      
 				if (comets[i].y >= (screen->h - images[IMG_CITY_BLUE]->h) && comets[i].expl == 0) {
 
-					/* Disable shields or destroy city: */
-		      
-					if (cities[comets[i].city].shields) {
-						cities[comets[i].city].shields = 0;
-						PlaySound(sounds[SND_SHIELDSDOWN]);
-						laser_add_score(-50 * (diff_level+1));
-					} else {
-						cities[comets[i].city].expl = CITY_EXPL_START;
-						PlaySound(sounds[SND_EXPLOSION]);
-						laser_add_score(-100 * (diff_level+1));
+					/* Disable shields or destroy city (only if still alive and not exploding): */
+					int tc = comets[i].city;
+					if (tc >= 0 && tc < NUM_CITIES && cities[tc].alive && cities[tc].expl == 0) {
+						if (cities[tc].shields) {
+							cities[tc].shields = 0;
+							PlaySound(sounds[SND_SHIELDSDOWN]);
+							laser_add_score(-50 * (diff_level+1));
+						} else {
+							cities[tc].expl = CITY_EXPL_START;
+							PlaySound(sounds[SND_EXPLOSION]);
+							laser_add_score(-100 * (diff_level+1));
+						}
 					}
 
 					tux_anim = IMG_TUX_FIST1;
 					tux_anim_frame = ANIM_FRAME_START;
 
 					/* Destroy comet: */
-
 					comets[i].expl = COMET_EXPL_START;
+					comets[i].shootable = 0;
+					comets[i].next = NULL;
 				}
 
 				/* Handle comet explosion animation: */
@@ -861,10 +870,17 @@ int PlayLaserGame(int diff_level)
 		/* If we're in "PAUSE" mode, pause! */
 
 		if (paused) {
+			int old_w = screen ? screen->w : 0;
+			int old_h = screen ? screen->h : 0;
 			stop_tts_announcer();
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Game Paused!"));
 			quit = Pause();
 			if(quit == 0){
+					SDL_ShowCursor(0);
+					if (screen && (screen->w != old_w || screen->h != old_h)) {
+						calc_city_pos();
+						recalc_comet_pos();
+					}
 					T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",gettext("Pause Released!"));
 					//Call announcer function in thread which annonces the word to type
 					stop_tts_announcer();
@@ -899,6 +915,7 @@ int PlayLaserGame(int diff_level)
 
   stop_tts_announcer();
   TuxInput_EndSession();
+  SDL_ShowCursor(1);
 
   
   /* Free backgrounds: */
@@ -957,14 +974,23 @@ static void calc_city_pos(void)
 static void recalc_comet_pos(void)
 {
   int i, target;
+  int max_y = 0;
+
+  if (screen && images[IMG_CITY_BLUE])
+    max_y = screen->h - images[IMG_CITY_BLUE]->h - 10;
+  if (max_y < 0)
+    max_y = 0;
 
   for (i = 0; i < MAX_COMETS; i++)
   {
-    /* Set each live comet's x to that of its target city: */
+    /* Set each live comet's x to that of its target city and clamp y inside window: */
     if (comets[i].alive == 1)
     {
       target = comets[i].city;
-      comets[i].x = cities[target].x;
+      if (target >= 0 && target < NUM_CITIES)
+        comets[i].x = cities[target].x;
+      if (comets[i].y > max_y)
+        comets[i].y = max_y;
     }
   }
 }
@@ -1380,9 +1406,12 @@ static void laser_add_score(int inc)
 static void stop_tts_announcer()
 {
 	if (tts_announcer_thread) {
+		SDL_SetAtomicInt(&tts_announcer_stop, 1);
 		SDL_SetAtomicInt(&tts_announcer_switch, 0);
+		T4K_Tts_stop(); /* unblock T4K_Tts_wait() immediately */
 		SDL_WaitThread(tts_announcer_thread, NULL);
 		tts_announcer_thread = NULL;
+		SDL_SetAtomicInt(&tts_announcer_stop, 0);
 	}
 }
 
@@ -1396,11 +1425,11 @@ static int tts_announcer(void *unused)
 	int pitch_and_rate;
 	while(1)
 	{
-		if(SDL_GetAtomicInt(&tts_announcer_switch) == 0)
+		if (SDL_GetAtomicInt(&tts_announcer_stop) ||
+		    SDL_GetAtomicInt(&tts_announcer_switch) == 0)
 			goto end;
 		else if (!settings.tts)
 		{
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
 			SDL_Delay(100);
 			continue;
 		}
@@ -1409,26 +1438,27 @@ static int tts_announcer(void *unused)
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"Score %d!",score);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
+			SDL_CompareAndSwapAtomicInt(&tts_announcer_switch, 2, 1);
 		}
 		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 3)
 		{
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%d cities alive!",num_cities_alive);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
+			SDL_CompareAndSwapAtomicInt(&tts_announcer_switch, 3, 1);
 		}		
 		else if(SDL_GetAtomicInt(&tts_announcer_switch) == 4)
 		{
 			T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"on wave %d!",wave);
 			SDL_Delay(20);
 			T4K_Tts_wait();
-			SDL_SetAtomicInt(&tts_announcer_switch, 1);
+			SDL_CompareAndSwapAtomicInt(&tts_announcer_switch, 4, 1);
 		}
 
 		T4K_Tts_wait();
-
-		//Detecting the lowest letter and word on screen		
+		if (SDL_GetAtomicInt(&tts_announcer_stop) ||
+		    SDL_GetAtomicInt(&tts_announcer_switch) == 0)
+			goto end;
 		lowest_y = 0;
 		lowest = -1;	
 		for (i = 0; i < MAX_COMETS; i++)

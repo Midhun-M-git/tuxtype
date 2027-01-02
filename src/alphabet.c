@@ -104,8 +104,8 @@ int LoadKeyboard(void)
   /* First look for keyboard.lst in theme path, if desired: */
   if (!settings.use_english)
   {
-    sprintf(fn , "%s/keyboard.lst", settings.theme_data_path);
-    if (CheckFile(fn))
+    if (snprintf(fn, sizeof(fn), "%s/keyboard.lst", settings.theme_data_path) < (int)sizeof(fn) &&
+        CheckFile(fn) > 0)
     {
       found = 1;
     }
@@ -114,8 +114,8 @@ int LoadKeyboard(void)
   /* Now look in default path if desired or needed: */
   if (!found)
   {
-    sprintf(fn , "%s/keyboard.lst", settings.default_data_path);
-    if (CheckFile(fn))
+    if (snprintf(fn, sizeof(fn), "%s/keyboard.lst", settings.default_data_path) < (int)sizeof(fn) &&
+        CheckFile(fn) > 0)
     {
       found = 1;
     }
@@ -145,17 +145,14 @@ int LoadKeyboard(void)
       return 0;
     }
 
-    do
+    while (fgets(str, sizeof(str), f) != NULL)
     {
-      str[0] = '\0';
-      int fscanf_result = fscanf( f, "%254[^\n]\n", str);
-      
-      if (fscanf_result == EOF)
-        break;
-      if (fscanf_result != 1 || str[0] == '\0')
+      if (str[0] == '\0')
         continue;
 
       TuxInput_StripTrailingCRLF(str);
+      if (str[0] == '\0')
+        continue;
       while (strlen(str) > 3 && str[strlen(str) - 1] == ' ' && str[strlen(str) - 2] != '|')
         str[strlen(str) - 1] = '\0';
 
@@ -212,7 +209,7 @@ int LoadKeyboard(void)
       }
       else
       {
-        if(wcslen(wide_str) == 1 && k < MAX_UNICODES)
+        if (wcslen(wide_str) == 1 && k < MAX_UNICODES && !unicode_in_key_list(wide_str[0]))
         {
           if(!settings.use_english)
           {
@@ -229,7 +226,7 @@ int LoadKeyboard(void)
           k++;
         }
       }
-    } while (!feof(f));
+    }
 
     fclose(f);
     TuxInput_SetBuiltinKeymap(
@@ -1449,11 +1446,11 @@ static void gen_char_list(void)
   i = j = 0;
   char_list[0] = '\0';
 
-  while (word_list[i][0] != '\0' && i < MAX_NUM_WORDS) 
+  while (i < MAX_NUM_WORDS && word_list[i][0] != '\0')
   {
     j = 0;
 
-    while (word_list[i][j]!= '\0' && j < MAX_WORD_SIZE)
+    while (j < MAX_WORD_SIZE && word_list[i][j] != '\0')
     {
       add_char(word_list[i][j]);
       j++;

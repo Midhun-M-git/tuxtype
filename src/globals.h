@@ -136,6 +136,8 @@ typedef struct game_option_type{
 
 //Declared in t4k_global.h
 extern int text_to_speech_status;
+extern int tts_initialized;
+extern int suppress_startup_tts_hint;
 
 struct braille_dict
 {

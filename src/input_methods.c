@@ -1802,10 +1802,8 @@ static void im_request(IM_DATA* im, int request)
 */
 void im_init(IM_DATA* im, int lang)
 {
-  /* Free already allocated resources if initialized before */
-  if(im_initialized) {
-    im_free(im);
-  }
+  if (!im)
+    return;
 
   /* Initialize */
   memset(im, 0, sizeof(IM_DATA));

@@ -91,7 +91,104 @@ static SDL_Surface* hint_surf1 = NULL;
 static SDL_Surface* hint_surf2 = NULL;
 static SDL_Rect hint_rect1;
 static SDL_Rect hint_rect2;
+extern int SetTTSVoiceForCurrentLang(void);
+
 static int startup_hints_pending = 0;
+static int startup_hint_active = 0;
+static int startup_hint_ducked_music = 0;
+static int startup_hint_prev_mus_vol = 0;
+static Uint32 startup_hint_start_ms = 0;
+static SDL_Thread* startup_hint_wait_thread_handle = NULL;
+static SDL_AtomicInt startup_hint_wait_done;
+
+static int SDLCALL startup_hint_wait_thread(void* data)
+{
+    (void)data;
+    T4K_Tts_wait();
+    SDL_SetAtomicInt(&startup_hint_wait_done, 1);
+    return 0;
+}
+
+static void FinishStartupHintIfNeeded(int force_stop)
+{
+    if (!startup_hint_active)
+        return;
+
+    int done = SDL_GetAtomicInt(&startup_hint_wait_done);
+    int timed_out = (SDL_GetTicks() - startup_hint_start_ms > 6000);
+    if (settings.tts && startup_hint_ducked_music)
+    {
+        Mix_VolumeMusic(startup_hint_prev_mus_vol);
+        startup_hint_ducked_music = 0;
+    }
+    if (!force_stop && !done && !timed_out)
+        return;
+
+    startup_hint_active = 0;
+    if (startup_hint_wait_thread_handle)
+    {
+        if (force_stop || timed_out)
+            T4K_Tts_stop();
+        SDL_WaitThread(startup_hint_wait_thread_handle, NULL);
+        startup_hint_wait_thread_handle = NULL;
+    }
+    if (startup_hint_ducked_music)
+    {
+        Mix_VolumeMusic(startup_hint_prev_mus_vol);
+        startup_hint_ducked_music = 0;
+    }
+    /* Restore OFF state so menu stays silent until the user presses F5. */
+    if (!settings.tts)
+        T4K_Tts_set_status(0);
+}
+
+/* Queue the startup F5/F9 hint non-blockingly AFTER the menu is visible.
+ * - If TTS is OFF: temporarily enables status, ducks music, speaks the hint,
+ *   and automatically restores TTS OFF & music volume once speech finishes.
+ * - If TTS is ON: appends the "disable speech" & Braille hints normally. */
+static void StartStartupHintsNonBlocking(void)
+{
+    FinishStartupHintIfNeeded(1);
+
+    if (settings.tts)
+    {
+        T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+                    _("Press F5 to disable speech support."));
+        T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+                    _("Press F9 for Braille mode."));
+        return;
+    }
+
+    if (!tts_initialized || suppress_startup_tts_hint)
+        return;
+
+    char hint_msg[512];
+    startup_hint_prev_mus_vol = settings.mus_volume;
+    if (settings.sys_sound && settings.menu_music && startup_hint_prev_mus_vol > 0)
+    {
+        Mix_VolumeMusic(startup_hint_prev_mus_vol / 4);
+        startup_hint_ducked_music = 1;
+    }
+
+    SetTTSVoiceForCurrentLang();
+    snprintf(hint_msg, sizeof(hint_msg), "%s. %s.",
+             _("Press F5 for speech support"),
+             _("Press F9 for Braille mode"));
+
+    SDL_SetAtomicInt(&startup_hint_wait_done, 0);
+    T4K_Tts_set_status(1);
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s", hint_msg);
+
+    startup_hint_start_ms = SDL_GetTicks();
+    startup_hint_active = 1;
+    startup_hint_wait_thread_handle = SDL_CreateThread(startup_hint_wait_thread, "tts_startup_hint", NULL);
+    if (!startup_hint_wait_thread_handle)
+    {
+        T4K_Tts_wait();
+        SDL_SetAtomicInt(&startup_hint_wait_done, 1);
+        FinishStartupHintIfNeeded(0);
+    }
+}
 
 /* locations we need */
 SDL_Rect bkg_rect,
@@ -144,7 +241,7 @@ int handle_easter_egg(const SDL_Event* evt);
 
 const int debug_titlescreen = 1;
 
-Mix_Music* sounds[NUM_SOUNDS];
+Mix_Chunk* sounds[NUM_SOUNDS];
 SDL_Surface* images[NUM_IMAGES];
 int load_image_data();
 
@@ -183,10 +280,11 @@ void TitleScreen(void)
     start_time = SDL_GetTicks();
 
     /* display the Standby screen */
-    SDL_FillRect(T4K_GetScreen(), NULL, SDL_MapSurfaceRGB(T4K_GetScreen(), 0, 0, 0));
+    if (T4K_GetScreen())
+        SDL_FillRect(T4K_GetScreen(), NULL, SDL_MapSurfaceRGB(T4K_GetScreen(), 0, 0, 0));
 
     logo = T4K_LoadImage(standby_path, IMG_REGULAR);
-    if(logo)
+    if(logo && T4K_GetScreen())
     {
         /* Center horizontally and vertically */
         logo_rect.x = (T4K_GetScreen()->w - logo->w) / 2;
@@ -195,7 +293,6 @@ void TitleScreen(void)
         logo_rect.h = logo->h;
 
         SDL_BlitSurface(logo, NULL, T4K_GetScreen(), &logo_rect);
-        SDL_FreeSurface(logo);
     }
 
     T4K_PresentScreen();
@@ -231,17 +328,59 @@ void TitleScreen(void)
     /* --- wait  --- */
     while ((SDL_GetTicks() - start_time) < logo_msec)
     {
+        int splash_needs_present = 0;
+        Uint32 elapsed = SDL_GetTicks() - start_time;
+        Uint32 rem = (elapsed < logo_msec) ? (logo_msec - elapsed) : 0;
+        int wait_ms = rem > 50 ? 50 : (int)rem;
+        int have_ev = (wait_ms > 0) ? SDL_WaitEventTimeout(&event, wait_ms) : SDL_PollEvent(&event);
+
         /* Check to see if user pressed escape */
-        while (SDL_PollEvent(&event))
+        while (have_ev)
         {
-            if (event.type==SDL_EVENT_KEY_DOWN
-                    && event.key.key == SDLK_ESCAPE)
+            if (HandleGlobalAccessibilityKey(&event))
             {
+                have_ev = SDL_PollEvent(&event);
+                continue;
+            }
+            if (event.type == SDL_EVENT_QUIT ||
+                (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE))
+            {
+                free_titlescreen();
                 return;
             }
+            if (event.type == SDL_EVENT_WINDOW_EXPOSED)
+                splash_needs_present = 1;
+            else if (HandleWindowResizeEvent(&event) && T4K_GetScreen())
+            {
+                /* Re-draw the centered splash logo instead of flashing a blank surface. */
+                SDL_FillRect(T4K_GetScreen(), NULL, SDL_MapSurfaceRGB(T4K_GetScreen(), 0, 0, 0));
+                if (logo)
+                {
+                    logo_rect.x = (T4K_GetScreen()->w - logo->w) / 2;
+                    logo_rect.y = (T4K_GetScreen()->h - logo->h) / 2;
+                    logo_rect.w = logo->w;
+                    logo_rect.h = logo->h;
+                    SDL_BlitSurface(logo, NULL, T4K_GetScreen(), &logo_rect);
+                }
+                splash_needs_present = 1;
+            }
+            have_ev = SDL_PollEvent(&event);
         }
-        T4K_PresentScreen();
-        SDL_Delay(50);
+        if (splash_needs_present && T4K_GetScreen())
+            T4K_PresentScreen();
+    }
+
+    if (logo)
+    {
+        SDL_FreeSurface(logo);
+        logo = NULL;
+    }
+
+    /* Ensure titlescreen assets match the final compositor window size. */
+    if (T4K_GetScreen() &&
+        (curr_res_x != T4K_GetScreen()->w || curr_res_y != T4K_GetScreen()->h))
+    {
+        RenderTitleScreen();
     }
 
     /* NOTE: do we need this ? */
@@ -325,9 +464,10 @@ void TitleScreen(void)
     //if (RunLoginMenu() != -1) {
         /* Finish parsing user options */
        // initialize_options_user();
-        /* Start the main menu */
+        /* Start the main menu immediately so there is zero blank wait. */
         startup_hints_pending = 1;
         RunMainMenu();
+        FinishStartupHintIfNeeded(1);
     //}
 
     /* User has selected quit, clean up */
@@ -461,13 +601,15 @@ int RenderTitleScreen(void)
                with Options/Quit in both windowed and fullscreen modes. */
             {
                 int menu_left = (int)(0.38f * T4K_GetScreen()->w);
+                int bottom_pad = T4K_GetScreen()->h / 30;
+                if (bottom_pad < 12) bottom_pad = 12;
 
                 if (hint_surf2)
                 {
                     hint_rect2.w = hint_surf2->w;
                     hint_rect2.h = hint_surf2->h;
                     hint_rect2.x = menu_left;
-                    hint_rect2.y = T4K_GetScreen()->h - hint_surf2->h - 4;
+                    hint_rect2.y = T4K_GetScreen()->h - hint_surf2->h - bottom_pad;
                 }
                 if (hint_surf1)
                 {
@@ -534,6 +676,7 @@ void HandleTitleScreenAnimations_Reset(bool reset)
 {
     static int frame_counter;
     int tux_frame;
+    int dirty = 0;
 
     /* If 'reset' is true, we start the animation over so Tux
      * gets redrawn immediately:
@@ -559,7 +702,7 @@ void HandleTitleScreenAnimations_Reset(bool reset)
         if (current_bkg())
             SDL_BlitSurface(current_bkg(),&tux_rect, T4K_GetScreen(), &tux_rect);
         SDL_BlitSurface(Tux->frame[tux_frame - 1], NULL, T4K_GetScreen(), &tux_rect);
-        T4K_UpdateRect(T4K_GetScreen(), &tux_rect);
+        dirty = 1;
     }
 
     if (egg_active && egg) { //if we need to, draw the egg cursor
@@ -568,22 +711,26 @@ void HandleTitleScreenAnimations_Reset(bool reset)
         cursor.x = (int)mx - egg->w / 2;
         cursor.y = (int)my;
         SDL_BlitSurface(egg, NULL, T4K_GetScreen(), &cursor);
-        T4K_UpdateRect(T4K_GetScreen(), &cursor);
+        dirty = 1;
     }
 
     if (hint_surf1) {
         SDL_BlitSurface(hint_surf1, NULL, T4K_GetScreen(), &hint_rect1);
-        T4K_UpdateRect(T4K_GetScreen(), &hint_rect1);
+        dirty = 1;
     }
     if (hint_surf2) {
         SDL_BlitSurface(hint_surf2, NULL, T4K_GetScreen(), &hint_rect2);
-        T4K_UpdateRect(T4K_GetScreen(), &hint_rect2);
+        dirty = 1;
     }
+
+    if (dirty && T4K_GetScreen())
+        T4K_PresentScreen();
 
     if (!reset && startup_hints_pending) {
         startup_hints_pending = 0;
-        T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Press F5 for speech support."));
-        T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Press F9 for Braille mode."));
+        StartStartupHintsNonBlocking();
+    } else {
+        FinishStartupHintIfNeeded(0);
     }
 
     frame_counter++;
@@ -606,6 +753,8 @@ void free_titlescreen(void)
 {
     DEBUGMSG(debug_titlescreen, "Entering free_titlescreen()\n");
 
+    FinishStartupHintIfNeeded(1);
+
     T4K_FreeSprite(Tux);
     Tux = NULL;
 
@@ -613,6 +762,12 @@ void free_titlescreen(void)
     {
         SDL_FreeSurface(egg);
         egg = NULL;
+    }
+
+    if(logo)
+    {
+        SDL_FreeSurface(logo);
+        logo = NULL;
     }
 
     if(hint_surf1)
@@ -633,16 +788,15 @@ void free_titlescreen(void)
         title = NULL;
     }
 
+    if(win_bkg && win_bkg != fs_bkg)
+    {
+        SDL_FreeSurface(win_bkg);
+    }
+    win_bkg = NULL;
     if(fs_bkg)
     {
         SDL_FreeSurface(fs_bkg);
         fs_bkg = NULL;
-    }
-
-    if(win_bkg)
-    {
-        SDL_FreeSurface(win_bkg);
-        win_bkg = NULL;
     }
 }
 
@@ -686,8 +840,8 @@ void ShowMessageWrap( int font_size, const char* str )
     else
         nline = T4K_LineWrap( str, strings, 35, MAX_LINES, MAX_LINEWIDTH );
 
-	/* Announcing the message */
-	T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",str);
+    /* Announcing the message */
+    T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",str);
 	
     while(inprogress)
     {
@@ -699,7 +853,9 @@ void ShowMessageWrap( int font_size, const char* str )
         finished = 0;
 
         /* calculate the max number of line */
-        maxline = loc.h / font_size * 0.4;
+        maxline = (int)(((float)loc.h / (float)(font_size > 0 ? font_size : 1)) * 0.4f);
+        if (maxline < 1)
+            maxline = 1;
 
         DrawTitleScreen();
 
@@ -716,9 +872,13 @@ void ShowMessageWrap( int font_size, const char* str )
 
             rleft.x = loc.x + (loc.w/2-50); 
             rleft.y = loc.y + loc.h;
+            rleft.w = 40;
+            rleft.h = 40;
 
             rright.x = rleft.x + 50;
-            rright.y = rleft.y; 
+            rright.y = rleft.y;
+            rright.w = 40;
+            rright.h = 40;
 
             /* init rect for left button */
             srcleft.y = 0;
@@ -741,7 +901,7 @@ void ShowMessageWrap( int font_size, const char* str )
             }
 
             /* last page */
-            if(page*maxline+maxline>nline)
+            if(page*maxline+maxline>=nline)
             {
                 srcright.x = 80;
             }
@@ -782,6 +942,8 @@ void ShowMessageWrap( int font_size, const char* str )
         {
             while(SDL_PollEvent(&event))
             {
+                if (HandleGlobalAccessibilityKey(&event))
+                    continue;
                 switch(event.type)
                 {
                     case SDL_EVENT_QUIT:
@@ -843,6 +1005,10 @@ void ShowMessageWrap( int font_size, const char* str )
                                         finished = 1;
                                         break;
                                     }
+                                case SDLK_F5:
+                                case SDLK_F9:
+                                    /* Handled above by HandleGlobalAccessibilityKey */
+                                    break;
                                 case SDLK_q:
                                     {
                                         finished = 1;
@@ -878,7 +1044,9 @@ void ShowMessage(int font_size, const char* str1, const char* str2,
     Uint32 timer = 0;
 
     /* To adjust font size: */
-    float scale = screen->w / 640;
+    float scale = screen ? ((float)screen->w / 640.0f) : 1.0f;
+    if (scale < 0.5f) scale = 0.5f;
+    if (scale > 2.0f) scale = 2.0f;
 
     s1 = s2 = s3 = s4 = NULL;
 
@@ -961,11 +1129,13 @@ void ShowMessage(int font_size, const char* str1, const char* str2,
                     {
                         if (event.key.key == SDLK_F5)
                         {
-                            ToggleTTS();
+                            if (!event.key.repeat)
+                                ToggleTTS();
                         }
                         else if (event.key.key == SDLK_F9)
                         {
-                            ToggleBraille();
+                            if (!event.key.repeat)
+                                ToggleBraille();
                         }
                         else
                         {
@@ -1386,12 +1556,6 @@ int load_image_data()
     /* Load static images: */
     for (i = 0; i < NUM_IMAGES; i++)
     {
-		char fn[100];
-		//sprintf(fn,"images/%s",image_filenames[i]);
-		
-		//fprintf(stderr,"\nCheck out : %s-%d",fn,T4K_CheckFile(fn));
-		
-		
         images[i] = T4K_LoadImage(image_filenames[i], IMG_ALPHA);
 
         if (images[i] == NULL)

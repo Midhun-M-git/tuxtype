@@ -57,10 +57,10 @@ int ConvertFromUTF8(wchar_t* wide_word, const char* UTF8_word, int max_length)
     return 0;
   }
 
-#ifdef WIN32
+#ifdef _WIN32
   conv_descr = iconv_open("UTF-16LE", "UTF-8");
 #else
-  conv_descr = iconv_open("wchar_t", "UTF-8");
+  conv_descr = iconv_open("WCHAR_T", "UTF-8");
 #endif
 
   if (conv_descr == (iconv_t)-1)
@@ -104,10 +104,10 @@ int ConvertToUTF8(const wchar_t* wide_word, char* UTF8_word, int max_length)
     return 0;
   }
 
-#ifdef WIN32
+#ifdef _WIN32
   conv_descr = iconv_open("UTF-8", "UTF-16LE");
 #else
-  conv_descr = iconv_open("UTF-8", "wchar_t");
+  conv_descr = iconv_open("UTF-8", "WCHAR_T");
 #endif
 
   if (conv_descr == (iconv_t)-1)
@@ -124,5 +124,24 @@ int ConvertToUTF8(const wchar_t* wide_word, char* UTF8_word, int max_length)
   strncpy(UTF8_word, temp_UTF8, max_length - 1);
   UTF8_word[max_length - 1] = '\0';
 
-  return strlen(UTF8_word);
+  /* Back up past any incomplete trailing UTF-8 continuation bytes so we never
+   * leave a split multi-byte sequence at the buffer boundary. */
+  {
+    size_t len = strlen(UTF8_word);
+    if (len == (size_t)(max_length - 1))
+    {
+      size_t start = len;
+      while (start > 0 && ((unsigned char)UTF8_word[start - 1] & 0xC0) == 0x80)
+        start--;
+      if (start > 0)
+      {
+        unsigned char lead = (unsigned char)UTF8_word[start - 1];
+        size_t need = (lead >= 0xF0) ? 4 : (lead >= 0xE0) ? 3 : (lead >= 0xC0) ? 2 : 1;
+        if (len - (start - 1) < need)
+          UTF8_word[start - 1] = '\0';
+      }
+    }
+  }
+
+  return (int)strlen(UTF8_word);
 }

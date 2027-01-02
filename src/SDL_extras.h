@@ -259,7 +259,7 @@ static inline SDL_MouseButtonFlags T4K_GetMouseStateInt(int *x, int *y) {
 #define Mix_PlayChannel(ch, chunk, loops) T4K_PlaySoundLoop(chunk, loops)
 #endif
 #ifndef Mix_FreeChunk
-#define Mix_FreeChunk(chunk) (void)(chunk)
+#define Mix_FreeChunk(chunk) do { if (chunk) MIX_DestroyAudio(chunk); } while (0)
 #endif
 #ifndef MIX_MAX_VOLUME
 #define MIX_MAX_VOLUME 128
@@ -377,6 +377,7 @@ int  inRect(SDL_Rect r, int x, int y);
 void DarkenScreen(Uint8 bits);
 void SwitchScreenMode(void);
 int  HandleWindowResizeEvent(const SDL_Event* event);
+int  HandleGlobalAccessibilityKey(const SDL_Event* event);
 int WaitForKeypress(void);
 SDL_Surface* Blend(SDL_Surface *S1, SDL_Surface *S2, float gamma);
 SDL_Surface* zoom(SDL_Surface * src, int new_w, int new_h);

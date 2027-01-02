@@ -32,42 +32,44 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "globals.h"
 
 extern void SaveSettings(void);
+extern int SetTTSVoiceForCurrentLang(void);
+extern void set_speech_rate(int level);
 
 void ToggleTTS(void) {
   fprintf(stderr, "ToggleTTS() called, current tts=%d\n", settings.tts);
   fflush(stderr);
   if (settings.tts) {
-    /* Say "disabled" BEFORE turning it off so we hear the confirmation */
-    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
+    /* T4K_Tts_set_status(0) calls T4K_Tts_stop() and discards queued audio,
+     * so wait for the confirmation message to finish before disabling. */
+    T4K_Tts_set_status(1);
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
                 _("Text to speech disabled."));
+    T4K_Tts_wait();
     settings.tts = 0;
     text_to_speech_status = 0;
     T4K_Tts_set_status(0); /* sync DLL state */
   } else {
-    char tts_lang[10] = {0};
-    if (settings.use_english || settings.theme_locale_name[0] == '\0' ||
-        strncmp(settings.theme_locale_name, "C", 1) == 0 ||
-        strncmp(settings.theme_locale_name, "POSIX", 5) == 0) {
-      snprintf(tts_lang, sizeof(tts_lang), "en");
-    } else {
-      snprintf(tts_lang, sizeof(tts_lang), "%.*s", 2,
-               settings.theme_locale_name);
+    /* If TTS failed to initialize at startup (e.g. audio device busy or
+     * plugged in after launch), retry initialization now on user F5 press. */
+    if (!tts_initialized) {
+      tts_initialized = T4K_Tts_init();
+      if (tts_initialized) {
+        T4K_Tts_set_volume(settings.tts_volume);
+        set_speech_rate(settings.tts_rate);
+      } else {
+        fprintf(stderr, "ToggleTTS(): T4K_Tts_init() failed; speech engine unavailable.\n");
+        fflush(stderr);
+        return;
+      }
     }
-
-    if (!T4K_Tts_set_voice(tts_lang)) {
-      T4K_Tts_set_status(1); /* need TTS ON to announce error */
-      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
-                  _("Tts is not available for this language. Tts disabled!"));
-      settings.tts = 0;
-      text_to_speech_status = 0;
-      T4K_Tts_set_status(0);
-    } else {
-      settings.tts = 1;
-      text_to_speech_status = 1;
-      T4K_Tts_set_status(1);
-      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
-                  _("Text to speech enabled."));
-    }
+    /* Turn TTS ON using the best available voice (with English fallback).
+     * Never refuse to enable TTS just because a theme lacks a native voice. */
+    SetTTSVoiceForCurrentLang();
+    settings.tts = 1;
+    text_to_speech_status = 1;
+    T4K_Tts_set_status(1);
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
+                _("Text to speech enabled."));
   }
   SaveSettings();
 }
@@ -83,14 +85,18 @@ void ToggleBraille(void) {
     settings.braille = 0;
     /* Force TTS status to 1 temporarily so the announcement is heard */
     T4K_Tts_set_status(1);
-    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
                 _("Braille output disabled"));
+    if (!settings.tts)
+      T4K_Tts_wait();
     T4K_Tts_set_status(settings.tts);
   } else {
     settings.braille = 1;
     T4K_Tts_set_status(1);
-    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
+    T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
                 _("Braille output enabled"));
+    if (!settings.tts)
+      T4K_Tts_wait();
     T4K_Tts_set_status(settings.tts);
 
     /* Load the braille dictionary now that mode is being enabled */
@@ -98,17 +104,17 @@ void ToggleBraille(void) {
         0) {
       /* Map unavailable for this language — fall back to disabled */
       T4K_Tts_set_status(1);
-      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT,
+      T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, INTERRUPT, "%s",
                   _("Braille mode is not available for this language. Braille "
                     "disabled!"));
+      if (!settings.tts)
+        T4K_Tts_wait();
       T4K_Tts_set_status(settings.tts);
       settings.braille = 0;
     }
-    TuxInput_SetBrailleMode(settings.braille != 0);
-    SaveSettings();
-}
-TuxInput_SetBrailleMode(settings.braille != 0);
-SaveSettings();
+  }
+  TuxInput_SetBrailleMode(settings.braille != 0);
+  SaveSettings();
 }
 
 /* Speech rate discrete levels: 0.5x, 0.75x, 1x, 1.25x, 1.5x */
@@ -279,20 +285,32 @@ void RoundCorners(SDL_Surface *s, Uint16 radius) {
 **********************/
 SDL_Surface *Flip(SDL_Surface *in, int x, int y) {
   SDL_Surface *out;
+  SDL_Surface *src_v;
   SDL_Rect from_rect, to_rect;
   Uint32 colorkey = 0;
-  bool has_colorkey = SDL_GetColorKey(in, &colorkey);
+  bool has_colorkey;
 
+  if (!in || in->w <= 0 || in->h <= 0)
+    return NULL;
+
+  has_colorkey = SDL_GetColorKey(in, &colorkey);
   if (has_colorkey) {
     SDL_SetColorKey(in, false, 0);
   }
 
   /* --- create our new surface --- */
-
   out = SDL_CreateRGBSurface(0, in->w, in->h, 32, rmask, gmask, bmask, amask);
+  if (!out) {
+    if (has_colorkey)
+      SDL_SetColorKey(in, true, colorkey);
+    return NULL;
+  }
+
+  if (!x && !y) {
+    SDL_BlitSurface(in, NULL, out, NULL);
+  }
 
   /* --- flip horizontally if requested --- */
-
   if (x) {
     from_rect.h = to_rect.h = in->h;
     from_rect.w = to_rect.w = 1;
@@ -308,23 +326,27 @@ SDL_Surface *Flip(SDL_Surface *in, int x, int y) {
   }
 
   /* --- flip vertically if requested --- */
-
   if (y) {
-    from_rect.h = to_rect.h = 1;
-    from_rect.w = to_rect.w = in->w;
-    from_rect.x = to_rect.x = 0;
-    from_rect.y = 0;
-    to_rect.y = in->h - 1;
+    src_v = x ? SDL_DuplicateSurface(out) : in;
+    if (src_v) {
+      from_rect.h = to_rect.h = 1;
+      from_rect.w = to_rect.w = in->w;
+      from_rect.x = to_rect.x = 0;
+      from_rect.y = 0;
+      to_rect.y = in->h - 1;
 
-    do {
-      SDL_BlitSurface(in, &from_rect, out, &to_rect);
-      from_rect.y++;
-      to_rect.y--;
-    } while (to_rect.y >= 0);
+      do {
+        SDL_BlitSurface(src_v, &from_rect, out, &to_rect);
+        from_rect.y++;
+        to_rect.y--;
+      } while (to_rect.y >= 0);
+
+      if (x)
+        SDL_FreeSurface(src_v);
+    }
   }
 
   /* --- restore colorkey --- */
-
   if (has_colorkey) {
     SDL_SetColorKey(in, true, colorkey);
     SDL_SetColorKey(out, true, colorkey);
@@ -355,8 +377,8 @@ SDL_Surface *Blend(SDL_Surface *S1, SDL_Surface *S2, float gamma) {
 
   gamflip = 1.0 - gamma;
   if (gamma < 0 || gamflip < 0) {
-    perror("gamma must be between 0 and 1");
-    exit(0);
+    fprintf(stderr, "Blend(): gamma must be between 0 and 1\n");
+    return S1;
   }
 
   fmt1 = S1->format;
@@ -488,7 +510,10 @@ int HandleWindowResizeEvent(const SDL_Event *event) {
 
   if (event->type == SDL_EVENT_WINDOW_RESIZED ||
       event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
-      event->type == SDL_EVENT_WINDOW_RESTORED) {
+      event->type == SDL_EVENT_WINDOW_RESTORED ||
+      event->type == SDL_EVENT_WINDOW_MAXIMIZED ||
+      event->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
+      event->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
     SDL_Surface *old_scr = screen;
     int old_w = old_scr ? old_scr->w : 0;
     int old_h = old_scr ? old_scr->h : 0;
@@ -507,14 +532,35 @@ int HandleWindowResizeEvent(const SDL_Event *event) {
   return 0;
 }
 
+int HandleGlobalAccessibilityKey(const SDL_Event *event) {
+  if (!event || event->type != SDL_EVENT_KEY_DOWN)
+    return 0;
+  if (event->key.key == SDLK_F5) {
+    if (!event->key.repeat)
+      ToggleTTS();
+    return 1;
+  }
+  if (event->key.key == SDLK_F9) {
+    if (!event->key.repeat)
+      ToggleBraille();
+    return 1;
+  }
+  return 0;
+}
+
 int WaitForKeypress(void) {
   SDL_Event evt;
-  while (1)
-    while (SDL_PollEvent(&evt))
+  while (1) {
+    while (SDL_PollEvent(&evt)) {
+      if (HandleGlobalAccessibilityKey(&evt))
+        continue;
+      if (evt.type == SDL_EVENT_QUIT)
+        return 0;
       if (evt.type == SDL_EVENT_KEY_DOWN)
         return evt.key.key;
-      else
-        SDL_Delay(50);
+    }
+    SDL_Delay(50);
+  }
 }
 /* Swiped shamelessly from TuxPaint
    Based on code from: http://www.codeproject.com/cs/media/imageprocessing4.asp
@@ -899,7 +945,7 @@ int AddRect(SDL_Rect *src, SDL_Rect *dst) {
 int DrawSprite(sprite *gfx, int x, int y) {
   LOG("Entering DrawSprite()\n");
 
-  if (!gfx || !gfx->frame[gfx->cur]) {
+  if (!gfx || gfx->cur < 0 || gfx->cur >= MAX_SPRITE_FRAMES || !gfx->frame[gfx->cur]) {
     fprintf(stderr, "DrawSprite() - 'gfx' arg invalid!\n");
     LOG("Leaving DrawSprite()\n");
     return 0;
@@ -1057,58 +1103,52 @@ int EraseObject(SDL_Surface *surf, int x, int y) {
     return 0;
   }
 
+  SDL_Surface *bkg = CurrentBkgd();
+  if (!bkg || !surf)
+    return 0;
+
   if (numupdates >= MAX_UPDATES) {
     fprintf(stderr,
             "Warning - MAX_UPDATES exceeded, cannot add blit to queue\n");
     return 0;
   }
 
-  update = &blits[numupdates++];
-
+  update = &blits[numupdates];
   if (!update || !update->srcrect || !update->dstrect) {
     fprintf(stderr, "EraseObject() - 'update' ptr invalid!\n");
     return 0;
   }
 
-  update->src = CurrentBkgd();
-  if (!update->src)
-    return 0;
-
-  /* take dimentsions from src surface: */
-  update->srcrect->x = x;
-  update->srcrect->y = y;
-  update->srcrect->w = surf->w;
-  update->srcrect->h = surf->h;
-
-  /* NOTE this is needed because the letters may go beyond the size of */
-  /* the fish, and we only erase the fish image before we redraw the   */
-  /* fish followed by the letter - DSB                                 */
-  /* add margin of a few pixels on each side: */
-  update->srcrect->x -= ERASE_MARGIN;
-  update->srcrect->y -= ERASE_MARGIN;
-  update->srcrect->w += (ERASE_MARGIN * 2);
-  update->srcrect->h += (ERASE_MARGIN * 2);
+  /* take dimensions from src surface: */
+  update->srcrect->x = x - ERASE_MARGIN;
+  update->srcrect->y = y - ERASE_MARGIN;
+  update->srcrect->w = surf->w + (ERASE_MARGIN * 2);
+  update->srcrect->h = surf->h + (ERASE_MARGIN * 2);
 
   /* Adjust srcrect so it doesn't go past bkgd: */
   if (update->srcrect->x < 0) {
-    update->srcrect->w += update->srcrect->x; // so right edge stays correct
+    update->srcrect->w += update->srcrect->x;
     update->srcrect->x = 0;
   }
   if (update->srcrect->y < 0) {
-    update->srcrect->h += update->srcrect->y; // so bottom edge stays correct
+    update->srcrect->h += update->srcrect->y;
     update->srcrect->y = 0;
   }
+  if (update->srcrect->x + update->srcrect->w > bkg->w)
+    update->srcrect->w = bkg->w - update->srcrect->x;
+  if (update->srcrect->y + update->srcrect->h > bkg->h)
+    update->srcrect->h = bkg->h - update->srcrect->y;
 
-  if (update->srcrect->x + update->srcrect->w > CurrentBkgd()->w)
-    update->srcrect->w = CurrentBkgd()->w - update->srcrect->x;
-  if (update->srcrect->y + update->srcrect->h > CurrentBkgd()->h)
-    update->srcrect->h = CurrentBkgd()->h - update->srcrect->y;
+  if (update->srcrect->w <= 0 || update->srcrect->h <= 0)
+    return 0;
 
+  update->src = bkg;
   update->dstrect->x = update->srcrect->x;
   update->dstrect->y = update->srcrect->y;
   update->dstrect->w = update->srcrect->w;
   update->dstrect->h = update->srcrect->h;
   update->type = 'E';
+  numupdates++;
 
   LOG("Leaving EraseObject()\n");
 
@@ -1250,6 +1290,10 @@ SDL_Surface *BlackOutline(const char *t, int font_size, const SDL_Color *c) {
 
   bg = SDL_CreateRGBSurface(0, (black_letters->w) + 5, (black_letters->h) + 5,
                             32, rmask, gmask, bmask, amask);
+  if (!bg) {
+    SDL_FreeSurface(black_letters);
+    return NULL;
+  }
   /* Use color key for eventual transparency: */
   color_key = SDL_MapSurfaceRGB(bg, 01, 01, 01);
   SDL_FillRect(bg, NULL, color_key);
@@ -1286,6 +1330,7 @@ SDL_Surface *BlackOutline(const char *t, int font_size, const SDL_Color *c) {
   if (!white_letters) {
     fprintf(stderr, "Warning - BlackOutline() could not create image for %s\n",
             t);
+    SDL_FreeSurface(bg);
     return NULL;
   }
 

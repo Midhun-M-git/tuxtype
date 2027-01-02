@@ -115,14 +115,21 @@ int Pause(void)
 
 	T4K_PresentScreen();
 
-	/* Announce initial selected option after "Game Paused" finishes */
-	if (settings.sys_sound) {
-		if (selected_opt == SEL_SFX)
-			T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Sound effects volume"));
-		else if (selected_opt == SEL_MUSIC)
-			T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Music volume"));
-		else if (selected_opt == SEL_SPEECH_RATE)
-			T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, _("Speech rate %s"), get_speech_rate_label(tts_rate));
+	/* Announce pause controls clearly when TTS is enabled. */
+	if (settings.tts) {
+		if (settings.sys_sound) {
+			T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+				_("Use Tab to switch between sound effects volume, music volume, and speech rate. Use left and right arrows to adjust. Press Space to resume or Escape to quit."));
+			if (selected_opt == SEL_SFX)
+				T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Sound effects volume"));
+			else if (selected_opt == SEL_MUSIC)
+				T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s", _("Music volume"));
+			else if (selected_opt == SEL_SPEECH_RATE)
+				T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, _("Speech rate %s"), get_speech_rate_label(tts_rate));
+		} else {
+			T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+				_("Press Space to resume or Escape to quit."));
+		}
 	}
 
 	SDL_EnableKeyRepeat( 1, 20 );
@@ -142,8 +149,13 @@ int Pause(void)
 				continue;
 			}
 			switch (event.type) {
-				case SDL_EVENT_QUIT: 
-					exit(0);
+				case SDL_EVENT_QUIT:
+					{
+						SDL_Event qe = { .type = SDL_EVENT_QUIT };
+						SDL_PushEvent(&qe);
+						quit = 1;
+						paused = 0;
+					}
 					break;
 				case SDL_EVENT_KEY_UP:
 					if (settings.sys_sound && 
@@ -203,11 +215,20 @@ int Pause(void)
 								tts_rate--;
 						}
 					}
-					if (event.key.key == SDLK_F5)
+					if (event.key.key == SDLK_F5 && !event.key.repeat) {
 						ToggleTTS();
-					if (event.key.key == SDLK_F9)
+						if (settings.tts) {
+							if (settings.sys_sound)
+								T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+									_("Use Tab to switch between sound effects volume, music volume, and speech rate. Use left and right arrows to adjust. Press Space to resume or Escape to quit."));
+							else
+								T4K_Tts_say(DEFAULT_VALUE, DEFAULT_VALUE, APPEND, "%s",
+									_("Press Space to resume or Escape to quit."));
+						}
+					}
+					if (event.key.key == SDLK_F9 && !event.key.repeat)
 						ToggleBraille();
-					if (event.key.key == SDLK_F10) {
+					if (event.key.key == SDLK_F10 && !event.key.repeat) {
 						SwitchScreenMode();
 						pause_draw(tts_rate, selected_opt);
 						if (settings.sys_sound)
@@ -305,7 +326,7 @@ int Pause(void)
 
 				if (sfx_volume != old_sfx_volume) {
 					Mix_Volume(-1,sfx_volume);
-					if (tocks%4==0)
+					if (pause_sfx && tocks%4==0)
 						Mix_PlayChannel(-1, pause_sfx, 0);
 					tocks++;
 			    }
@@ -334,10 +355,15 @@ int Pause(void)
 
 	SDL_EnableKeyRepeat( 0, SDL_DEFAULT_REPEAT_INTERVAL );
 
-	SDL_ShowCursor(0);
+	if (quit)
+		SDL_ShowCursor(1);
+	else
+		SDL_ShowCursor(0);
 
 	if (settings.sys_sound) {
-		Mix_PlayChannel(-1, pause_sfx, 0);
+		if (pause_sfx) {
+			Mix_PlayChannel(-1, pause_sfx, 0);
+		}
 		Mix_Resume(-1);
 	}
 
@@ -352,7 +378,7 @@ int Pause(void)
 
 
 static void pause_load_media(void) {
-	if (settings.sys_sound) 
+	if (settings.sys_sound && !pause_sfx)
 		pause_sfx = LoadSound( "tock.wav" );
 	up = LoadImage("up.png", IMG_ALPHA);
 	if (up) { rectUp.w = up->w; rectUp.h = up->h; }
@@ -368,11 +394,8 @@ static void pause_load_media(void) {
 }
 
 static void pause_unload_media(void) {
-	if (settings.sys_sound)
-	{
-		Mix_FreeChunk(pause_sfx);
-		pause_sfx = NULL;
-	}
+	/* Keep cached pause_sfx alive so async exit playback never UAFs and
+	 * background music is never halted on Pause exit. */
 	if (pause_bkg)
 	{
 		SDL_FreeSurface(pause_bkg);

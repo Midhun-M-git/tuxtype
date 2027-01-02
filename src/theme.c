@@ -70,7 +70,9 @@ void ChooseTheme(void)
   char old_theme_name[FNLEN];
   old_use_english = settings.use_english;
   strncpy(old_theme_path, settings.theme_data_path, FNLEN - 1);
+  old_theme_path[FNLEN - 1] = '\0';
   strncpy(old_theme_name, settings.theme_name, FNLEN - 1);
+  old_theme_name[FNLEN - 1] = '\0';
 
   snprintf(fn, sizeof(fn), "%s/themes/", settings.default_data_path);
   themesDir = opendir(fn);
@@ -94,7 +96,8 @@ void ChooseTheme(void)
       continue;
 
     /* check to see if it is a directory */
-    sprintf(fn, "%s/themes/%s", settings.default_data_path, themesFile->d_name);
+    if (snprintf(fn, sizeof(fn), "%s/themes/%s", settings.default_data_path, themesFile->d_name) >= (int)sizeof(fn))
+      continue;
 
     /* CheckFile() returns 2 if dir, 1 if file, 0 if neither: */
     if (CheckFile(fn) == 2 && themes < MAX_LANGUAGES)
@@ -183,8 +186,16 @@ void ChooseTheme(void)
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
-        exit(0);
-        break;
+          {
+            SDL_Event qe = { .type = SDL_EVENT_QUIT };
+            if (old_use_english)
+              SetupPaths(NULL);
+            else
+              SetupPaths(old_theme_name);
+            SDL_PushEvent(&qe);
+            stop = 1;
+          }
+          break;
 
         case SDL_EVENT_MOUSE_MOTION:
           for (i = 0; (i < 8) && (loc - (loc%8) + i < themes); i++)
@@ -280,22 +291,34 @@ void ChooseTheme(void)
           {
             if (loc > 0)
               loc--;
+            else if (themes > 0)
+              loc = themes - 1;
           }
 
           if ((event.key.key == SDLK_DOWN)
 	     ||
 	      (event.key.key == SDLK_j))
           {
-            if (loc+1<themes)
+            if (loc + 1 < themes)
               loc++;
+            else if (themes > 0)
+              loc = 0;
           }
 
-          if (event.key.key == SDLK_F5)
+          if (event.key.key == SDLK_TAB && themes > 0)
+          {
+            if (event.key.mod & SDL_KMOD_SHIFT)
+              loc = (loc > 0) ? (loc - 1) : (themes - 1);
+            else
+              loc = (loc + 1 < themes) ? (loc + 1) : 0;
+          }
+
+          if (event.key.key == SDLK_F5 && !event.key.repeat)
             ToggleTTS();
 
-          if (event.key.key == SDLK_F9)
+          if (event.key.key == SDLK_F9 && !event.key.repeat)
             ToggleBraille();
-          if (event.key.key == SDLK_F10)
+          if (event.key.key == SDLK_F10 && !event.key.repeat)
           {
             SwitchScreenMode();
             redraw = 1;
@@ -367,9 +390,15 @@ void ChooseTheme(void)
 
       for (i = start; i<MIN(start+8,themes); i++)
       {
+        if (!titles[i] || !select[i])
+          continue;
+        titleRects[i%8].w = titles[i]->w;
+        titleRects[i%8].h = titles[i]->h;
         titleRects[i%8].x = list_cx - (titles[i]->w/2);
 
         if (i == loc){
+          titleRects[i%8].w = select[loc]->w;
+          titleRects[i%8].h = select[loc]->h;
           SDL_BlitSurface(select[loc], NULL, screen, &titleRects[i%8]);
 		  if (old_loc != loc)
 		  {

@@ -506,7 +506,7 @@ static int chooseWordlist(void)
   bkg = T4K_LoadBkgd("title/menu_bkg.jpg", T4K_GetScreen()->w, T4K_GetScreen()->h);
 
   /* Get out if needed surface not loaded successfully: */
-  if (!current_bkg() || !left || !right)
+  if (!bkg || !left || !right)
   {
     fprintf(stderr, "chooseWordList(): needed image not available\n");
   
@@ -573,7 +573,11 @@ static int chooseWordlist(void)
       switch (event.type)
       {
         case SDL_EVENT_QUIT:
-          exit(0); /* FIXME may need to cleanup memory and exit more cleanly */
+          {
+            SDL_Event qe = { .type = SDL_EVENT_QUIT };
+            SDL_PushEvent(&qe);
+            stop = 2;
+          }
           break;
 
         case SDL_EVENT_MOUSE_MOTION:
@@ -660,22 +664,34 @@ static int chooseWordlist(void)
           {
             if (loc > 0)
               loc--;
+            else if (lists > 0)
+              loc = lists - 1;
           }
 
           if ((event.key.key == SDLK_DOWN)
 	     ||
 	      (event.key.key == SDLK_j))
           {
-            if (loc+1<lists)
+            if (loc + 1 < lists)
               loc++;
+            else if (lists > 0)
+              loc = 0;
           }
 
-          if (event.key.key == SDLK_F5)
+          if (event.key.key == SDLK_TAB && lists > 0)
+          {
+            if (event.key.mod & SDL_KMOD_SHIFT)
+              loc = (loc > 0) ? (loc - 1) : (lists - 1);
+            else
+              loc = (loc + 1 < lists) ? (loc + 1) : 0;
+          }
+
+          if (event.key.key == SDLK_F5 && !event.key.repeat)
             ToggleTTS();
 
-          if (event.key.key == SDLK_F9)
+          if (event.key.key == SDLK_F9 && !event.key.repeat)
             ToggleBraille();
-          if (event.key.key == SDLK_F10)
+          if (event.key.key == SDLK_F10 && !event.key.repeat)
           {
             SDL_Surface *new_bkg;
             SwitchScreenMode();
@@ -706,9 +722,15 @@ static int chooseWordlist(void)
 
       for (i = start; i< MIN(start + 8,lists); i++) 
       {
+        if (!titles[i] || !select[i])
+          continue;
+        titleRects[i % 8].w = titles[i]->w;
+        titleRects[i % 8].h = titles[i]->h;
         titleRects[i % 8].x = T4K_GetScreen()->w/2 - (titles[i]->w/2);
         if (i == loc)
         {
+          titleRects[i % 8].w = select[loc]->w;
+          titleRects[i % 8].h = select[loc]->h;
           SDL_BlitSurface(select[loc], NULL, T4K_GetScreen(), &titleRects[i%8]);
           if (old_loc != loc)
             T4K_Tts_say(DEFAULT_VALUE,DEFAULT_VALUE,INTERRUPT,"%s",wordlistName[loc]);
